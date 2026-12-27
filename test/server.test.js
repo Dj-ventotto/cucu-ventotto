@@ -354,9 +354,9 @@ test('spegnendo il server la mano non va avanti dopo il salvataggio', async (t) 
   await c[0].chiedi('avvia');
   trucca(stanza, [2, 5, 7]);
   for (const x of inOrdine(stanza, c)) await fai(x, 'tengo');
-  // Due pronti su tre: se il terzo «se ne va» per lo spegnimento, non deve partire la mano nuova.
-  await c[0].chiedi('pronto');
+  // Manca solo il primo, che è anche il primo a cadere quando si chiude: non deve partire la mano nuova.
   await c[1].chiedi('pronto');
+  await c[2].chiedi('pronto');
   await ctx.spegni();
   await pausa(50);
   assert.equal(stanza.partita.mano, 1);
