@@ -250,7 +250,13 @@ export class Tavolo {
         { duration: 360, delay: 160, fill: 'backwards', easing: 'ease-out' });
     }
     await pausa(durata);
-    g.replaceChildren();
+    if (g.firstChild === img) g.replaceChildren(); // nel frattempo può esserci un altro grido
+  }
+
+  /** Toglie subito gridi e carte in volo. */
+  zittisci() {
+    this.radice.querySelector('.grido')?.replaceChildren();
+    for (const v of this.radice.querySelectorAll('.volante')) v.remove();
   }
 
   fumetto(id, testo, morto) {

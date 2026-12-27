@@ -95,6 +95,7 @@ export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
 
   /* ------------------------------------------- salvataggio su disco */
 
+  let spento = false;
   let salvato = '';
   function salva() {
     if (!fileDati) return;
@@ -212,7 +213,7 @@ export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
     comando('rientra', ({ codice, token }) => {
       const s = trova(codice);
       const p = typeof token === 'string' && s?.collega(token);
-      if (!p) return { perso: true };
+      if (!p) return { perso: true, motivo: s ? 'posto' : 'stanza' };
       return entra(s, p);
     }, fuori);
 
@@ -233,13 +234,15 @@ export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
 
     socket.on('disconnect', () => {
       // Se è già rientrato con un altro socket, questo addio non conta.
-      if (!io_ || prese.get(io_.id) !== socket) return;
+      // Allo spegnimento lo stato è già salvato: gli addii non devono più cambiarlo.
+      if (spento || !io_ || prese.get(io_.id) !== socket) return;
       prese.delete(io_.id);
       stanza.scollega(io_.id);
     });
   });
 
   async function spegni() {
+    spento = true;
     clearInterval(pulizia);
     salva();
     for (const s of stanze.values()) s.ferma();

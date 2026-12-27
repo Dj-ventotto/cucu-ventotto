@@ -27,6 +27,7 @@ function scrivi(k, v) { if (v === null) localStorage.removeItem(k); else localSt
 const socket = io();
 
 async function chiedi(evento, dati = {}) {
+  if (S && !seduto) { avvisa('Sto rientrando al tavolo, un attimo…'); return null; }
   try {
     const r = await socket.timeout(6000).emitWithAck(evento, dati);
     if (r.errore) avvisa(r.errore);
@@ -39,6 +40,8 @@ async function chiedi(evento, dati = {}) {
 
 function entrato(r) {
   if (!r) return;
+  seduto = true;
+  $('rete').hidden = true;
   sessione = { codice: r.codice, token: r.token };
   scrivi('cucu.sessione', sessione);
   history.replaceState(null, '', `/s/${r.codice}`);
@@ -46,20 +49,42 @@ function entrato(r) {
 
 const codiceInvito = () => location.pathname.match(/^\/s\/([a-z]{4})$/i)?.[1].toUpperCase() ?? null;
 
-socket.on('connect', async () => {
-  $('rete').hidden = true;
+let seduto = false; // il server sa che questa connessione occupa il nostro posto
+
+socket.on('connect', () => {
   const invito = codiceInvito();
   // Con un invito per un'altra stanza non si torna da soli in quella vecchia.
-  if (!sessione || (invito && invito !== sessione.codice)) { if (!S) mostraIngresso(); return; }
-  const r = await chiedi('rientra', sessione);
-  if (r?.perso) {
-    dimentica();
-    mostraIngresso();
-    if (invito) avvisa('Il tuo posto non c’è più: puoi rientrare con il nome.');
-  } else if (r) entrato(r);
-  else if (!S) mostraIngresso();
+  if (sessione && (!invito || invito === sessione.codice)) { rientra(); return; }
+  $('rete').hidden = true;
+  if (!S) mostraIngresso();
 });
+
+/** Riprende il posto. L'avviso resta finché il server non conferma, altrimenti il tavolo sembrerebbe vivo. */
+async function rientra() {
+  const connessione = socket.id;
+  const chiave = sessione;
+  for (let k = 0; ; k++) {
+    let r = null;
+    try { r = await socket.timeout(6000).emitWithAck('rientra', chiave); } catch { /* si riprova */ }
+    if (socket.id !== connessione || sessione !== chiave) return;
+    if (r?.perso) {
+      dimentica();
+      const postoPerso = r.motivo === 'posto';
+      if (postoPerso) history.replaceState(null, '', `/s/${chiave.codice}`);
+      mostraIngresso();
+      avvisa(postoPerso ? 'Il tuo posto non c’è più: puoi rientrare con il nome.' : `La stanza ${chiave.codice} non c’è più: creane una nuova.`, 6000);
+      return;
+    }
+    if (r && !r.errore) { entrato(r); return; }
+    $('rete').hidden = false;
+    if (!S && k === 0) mostraIngresso();
+    await pausa(Math.min(5000, 700 * 2 ** k));
+    if (socket.id !== connessione || sessione !== chiave) return;
+  }
+}
+
 socket.on('disconnect', (motivo) => {
+  seduto = false;
   if (S) $('rete').hidden = false;
   // Se a chiudere è stato il server, Socket.IO non riprova da solo.
   if (motivo === 'io server disconnect') socket.connect();
@@ -83,8 +108,10 @@ document.addEventListener('visibilitychange', async () => {
 
 function dimentica() {
   sessione = null;
+  seduto = false;
+  $('rete').hidden = true;
   scrivi('cucu.sessione', null);
-  epoca += 1;
+  interrompi();
   S = null;
   coda = [];
   storico = [];
@@ -96,6 +123,13 @@ function dimentica() {
 
 /* ======================================================= aggiornamenti */
 
+/** Butta via l'animazione in corso: quello che raccontava è superato. */
+function interrompi() {
+  epoca += 1;
+  occupato = false;
+  tavolo.zittisci();
+}
+
 socket.on('stato', (s) => {
   s.ricevuto = performance.now();
   if (s.storico) {
@@ -103,7 +137,7 @@ socket.on('stato', (s) => {
     storico = s.storico;
     messaggi = s.messaggi;
     coda = [];
-    epoca += 1;
+    interrompi();
     S = s;
     disegna();
     return;
@@ -125,7 +159,7 @@ async function avanti() {
     if (S && !svelto) {
       try { await anima(s, () => epoca !== mia); } catch (e) { console.error(e); }
     }
-    if (epoca !== mia) continue; // nel frattempo è arrivato uno stato intero, più nuovo
+    if (epoca !== mia) return; // è arrivato uno stato intero, più nuovo: i comandi sono già suoi
     const prima = S;
     S = s;
     disegna();
@@ -577,7 +611,10 @@ function esci() {
     ? 'La partita va avanti senza di te e perdi le tue vite. Se ti serve solo una pausa, chiudi la pagina: il posto resta tuo.'
     : 'Per rientrare ti servirà il codice della stanza.', 'Esci', async () => {
     // Senza la conferma del server il posto è ancora nostro: non si butta via la chiave per rientrare.
-    try { await socket.timeout(6000).emitWithAck('esci', {}); } catch { avvisa('Senza rete non riesco a farti uscire. Riprova.'); return; }
+    try {
+      const r = await socket.timeout(6000).emitWithAck('esci', {});
+      if (r.errore) { avvisa(seduto ? r.errore : 'Sto rientrando al tavolo: riprova tra un attimo.'); return; }
+    } catch { avvisa('Senza rete non riesco a farti uscire. Riprova.'); return; }
     dimentica();
     mostraIngresso();
   });

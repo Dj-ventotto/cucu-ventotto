@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creaServer } from '../src/server.js';
@@ -127,7 +127,10 @@ test('chi perde la connessione rientra al suo posto con la sua carta', async (t)
   assert.deepEqual(torna.io.carta, io.carta);
   assert.ok(torna.stato.storico.length > 0);
   assert.equal(stanza.presenti.length, 3);
-  assert.equal((await ctx.nuovo('Z').chiedi('rientra', { ...sessione, token: 'falso' })).perso, true);
+  const senzaPosto = await ctx.nuovo('Z').chiedi('rientra', { ...sessione, token: 'falso' });
+  assert.deepEqual([senzaPosto.perso, senzaPosto.motivo], [true, 'posto']);
+  const senzaStanza = await ctx.nuovo('Z').chiedi('rientra', { ...sessione, codice: 'QQQQ' });
+  assert.deepEqual([senzaStanza.perso, senzaStanza.motivo], [true, 'stanza']);
 });
 
 test('stesso giocatore su due telefoni: resta solo l’ultimo', async (t) => {
@@ -342,4 +345,22 @@ test('partita completa fino al vincitore con 3 giocatori', async (t) => {
   await c[0].aspetta(() => c[0].stato.partita?.fase === 'finita', 20_000);
   const { giocatori, vincitore } = c[0].stato.partita;
   assert.deepEqual(giocatori.filter((p) => p.vite > 0).map((p) => p.id), [vincitore]);
+});
+
+test('spegnendo il server la mano non va avanti dopo il salvataggio', async (t) => {
+  const fileDati = join(mkdtempSync(join(tmpdir(), 'cucu-')), 'stanze.json');
+  const ctx = await accendi(t, { fileDati, tempi: { scoperta: 60_000 } });
+  const { c, codice, stanza } = await tavolo(ctx, ['A', 'B', 'C']);
+  await c[0].chiedi('avvia');
+  trucca(stanza, [2, 5, 7]);
+  for (const x of inOrdine(stanza, c)) await fai(x, 'tengo');
+  // Due pronti su tre: se il terzo «se ne va» per lo spegnimento, non deve partire la mano nuova.
+  await c[0].chiedi('pronto');
+  await c[1].chiedi('pronto');
+  await ctx.spegni();
+  await pausa(50);
+  assert.equal(stanza.partita.mano, 1);
+  assert.equal(stanza.partita.fase, 'scoperta');
+  const salvata = JSON.parse(readFileSync(fileDati, 'utf8')).find((x) => x.codice === codice);
+  assert.equal(salvata.partita.mano, 1);
 });
