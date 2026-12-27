@@ -50,7 +50,7 @@ function gioca(x) {
     if (!g || g.fase === 'finita') return;
     // Ogni telefono controlla di non sapere troppo.
     if (g.fase === 'turno') {
-      for (const p of g.giocatori) assert.ok(p.id === x.id || p.mostrata || !p.carta, 'carta trapelata!');
+      for (const p of g.giocatori) assert.ok(p.id === x.id || !p.carta || p.carta.valore >= 9, 'carta trapelata!');
     }
     if (x.tocca) x.gioca(x.io.carta.valore <= 5 ? 'cambio' : 'tengo').catch(() => {});
     if (g.richiesta?.vivo === x.id && g.richiesta.id !== risposta) {

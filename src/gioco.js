@@ -86,6 +86,9 @@ function viviDopo(g, id) {
   return giro;
 }
 
+/** Cavallo e Re stanno scoperti sul tavolo appena arrivano in mano a qualcuno. */
+const inVista = (carta) => ({ ...carta, mostrata: carta.valore >= CAVALLO });
+
 /**
  * Distribuisce una nuova mano. `mazzo` serve ai test: le carte si danno
  * dall'inizio dell'array, una a testa seguendo l'ordine di gioco.
@@ -106,7 +109,7 @@ export function nuovaMano(g, { mazzo, caso = randomInt } = {}) {
   g.ordine = viviDopo(g, g.mazziere);
   g.mazzo = (mazzo ?? mescola(nuovoMazzo(), caso)).map((c) => ({ ...c, mostrata: false }));
   for (const p of g.giocatori) p.carta = null;
-  for (const id of g.ordine) giocatore(g, id).carta = g.mazzo.shift();
+  for (const id of g.ordine) giocatore(g, id).carta = inVista(g.mazzo.shift());
 
   return [{ tipo: 'mano', mano: g.mano, mazziere: g.mazziere }];
 }
@@ -153,7 +156,7 @@ export function cambio(g, id) {
   if (pescata.valore === RE) {
     eventi.push({ tipo: 'pescaRe', chi: id, carta: faccia(pescata) });
   } else {
-    io.carta = pescata;
+    io.carta = inVista(pescata);
     eventi.push({ tipo: 'pesca', chi: id });
   }
   return [...eventi, ...avanza(g)];

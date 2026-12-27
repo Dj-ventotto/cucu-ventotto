@@ -90,7 +90,8 @@ test('nessun telefono riceve mai una carta coperta altrui', async (t) => {
   await fai(secondo, 'tengo');
   for (const x of c) {
     for (const s of x.stati.filter((y) => y.partita?.fase === 'turno')) {
-      for (const p of s.partita.giocatori) if (p.id !== x.id) assert.equal(p.carta, null);
+      // Delle carte altrui si vedono solo Cavalli e Re, scoperti per regola.
+      for (const p of s.partita.giocatori) if (p.id !== x.id && p.carta) assert.ok(p.carta.valore >= 9);
       assert.ok(!JSON.stringify(s.eventi).includes('"carta"'));
       assert.ok(!JSON.stringify(s).includes('token'));
     }

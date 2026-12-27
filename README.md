@@ -69,6 +69,7 @@ Il gioco deve girare in **un solo processo**: le stanze stanno in memoria.
 
 ## Scelte dove le regole lasciavano spazio
 
+- **Cavallo e Re** sono scoperti per tutti appena si danno le carte, e anche se un Cavallo arriva pescando.
 - **Re pescato saltando oltre il mazziere**: vale come per il mazziere, si resta con la propria carta.
 - **Il mazziere che pesca** vede la carta per qualche secondo prima che si scoprano tutte, ma non può ripensarci.
 - **Mano annullata**: si rigioca con lo stesso mazziere.

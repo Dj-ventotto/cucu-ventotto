@@ -20,6 +20,11 @@ function tavolo(n, valori, vite = 3) {
   assert.equal(g.mazziere, ids.at(-1));
   return g;
 }
+/** Finisce la mano in corso e ne dà una senza Cavalli né Re. */
+function nuovaManoPulita(g) {
+  while (g.fase === 'turno') tengo(g, diTurno(g));
+  nuovaMano(g, { mazzo: mazzoDi(3, 4, 5, 6, 7) });
+}
 const val = (g, id) => giocatore(g, id).carta.valore;
 const vite = (g) => Object.fromEntries(g.giocatori.map((p) => [p.id, p.vite]));
 const tipi = (eventi) => eventi.map((e) => e.tipo);
@@ -43,6 +48,22 @@ test('da 2 a 20 giocatori e da 1 a 10 vite', () => {
   nuovaMano(g);
   assert.equal(g.ordine.length, 20);
   assert.equal(g.mazzo.length, 20);
+});
+
+test('Cavallo e Re sono scoperti per tutti appena si danno le carte, le altre no', () => {
+  const g = tavolo(5, [2, CAVALLO, RE, DONNA, 7]);
+  const visti = vistaPer(g, 'A', 0).giocatori.map((p) => p.carta?.valore ?? null);
+  assert.deepEqual(visti, [2, CAVALLO, RE, null, null]);
+  nuovaManoPulita(g);
+  assert.deepEqual(vistaPer(g, 'A', 0).giocatori.filter((p) => p.carta && p.id !== 'A').map((p) => p.id), []);
+});
+
+test('un Cavallo pescato a metà mano si scopre a tutti', () => {
+  // A salta B (Cavallo) e pesca: è il caso in cui dopo l'ultimo Cavallo non c'è nessuno.
+  const g = tavolo(2, [2, CAVALLO, CAVALLO]);
+  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'pesca']);
+  assert.equal(diTurno(g), 'B');
+  assert.equal(vistaPer(g, 'B', 0).giocatori.find((p) => p.id === 'A').carta.valore, CAVALLO);
 });
 
 /* --------------------------------------------------------------- scambi */
@@ -336,7 +357,7 @@ test('se nella mano resta uno solo, si ridà senza scoprire', () => {
   const g = creaPartita({ ids: ['A', 'B', 'C'], vite: 1, caso: () => 0 });
   giocatore(g, 'A').vite = 0;
   g.mazziere = 'B';
-  nuovaMano(g);
+  nuovaMano(g, { mazzo: mazzoDi(2, 5) });
   miHaParlato(g, 'A', 'B', 0);
   const e = rispondi(g, 'B', g.richiesta.id, true, 1);
   assert.deepEqual(tipi(e), ['vitaPassata', 'annullata']);
@@ -386,12 +407,12 @@ test('chi ha abbandonato non può farsi ridare vite', () => {
 
 /* -------------------------------------------------------------- segreti */
 
-test('ognuno vede solo la propria carta finché non si scoprono', () => {
+test('ognuno vede solo la propria carta finché non si scoprono, più Cavalli e Re', () => {
   const g = tavolo(4, [2, CAVALLO, 7, 5]);
   const viste = (id) => Object.fromEntries(
     vistaPer(g, id, 0).giocatori.map((p) => [p.id, p.carta?.valore ?? null]));
-  assert.deepEqual(viste('A'), { A: 2, B: null, C: null, D: null });
-  assert.deepEqual(viste('spettatore'), { A: null, B: null, C: null, D: null });
+  assert.deepEqual(viste('A'), { A: 2, B: CAVALLO, C: null, D: null });
+  assert.deepEqual(viste('spettatore'), { A: null, B: CAVALLO, C: null, D: null });
   cambio(g, 'A'); // salta B, scambia con C
   assert.deepEqual(viste('D'), { A: null, B: CAVALLO, C: null, D: 5 });
   for (const id of 'BCD') tengo(g, id);

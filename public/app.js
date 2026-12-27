@@ -423,13 +423,14 @@ function annuncio(g) {
   return p.length > 2 ? [`Perdono una vita in ${p.length}`] : [`${p.map(nome).join(' e ')} ${p.length > 1 ? 'perdono' : 'perde'} una vita`];
 }
 
-/** Con chi scambierei: il prossimo in mano, seguendo i posti. */
+/** Con chi scambierei: il prossimo in mano, seguendo i posti e saltando i Cavalli già scoperti. */
 function prossimo(g) {
   if (g.ultimo === S.io) return null;
   const i = g.giocatori.findIndex((p) => p.id === S.io);
   for (let k = 1; k < g.giocatori.length; k++) {
     const p = g.giocatori[(i + k) % g.giocatori.length];
-    if (p.inMano) return p.id;
+    if (p.inMano && p.carta?.valore !== 9) return p.id;
+    if (p.id === g.ultimo) return null; // solo Cavalli fino al mazziere: si pesca
   }
   return null;
 }
@@ -438,7 +439,7 @@ function disegnaPlancia(g, io) {
   const plancia = $('plancia');
   const mioTurno = g.diTurno === S.io && !occupato;
   const pronto = S.pronti.includes(S.io);
-  const firma = JSON.stringify([g.fase, io?.vite === 0, io?.haCarta, io?.inMano, io?.carta, g.diTurno, mioTurno, pronto, S.turnoId, Boolean(g.richiesta), prossimo(g)]);
+  const firma = JSON.stringify([g.fase, io?.vite === 0, io?.haCarta, io?.inMano, io?.carta, g.diTurno, mioTurno, pronto, S.turnoId, Boolean(g.richiesta), prossimo(g), giocatore(prossimo(g))?.carta?.valore]);
   if (plancia.dataset.firma === firma && plancia.querySelector('.mia')?.classList.contains('girata') !== false) return;
   plancia.dataset.firma = firma;
   plancia.classList.toggle('morta', io?.vite === 0);
@@ -465,9 +466,10 @@ function disegnaPlancia(g, io) {
     comandi.append(el('p', { className: 'nome-carta' }, 'Sei tornato in vita!'), el('p', {}, 'Ricevi la carta dalla prossima mano.'));
   } else {
     const con = prossimo(g);
+    const dove = !con ? 'pesca dal mazzo' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
     comandi.append(
       el('p', { className: 'nome-carta' }, nomeCarta(io.carta)),
-      el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno, onclick: () => gioca('cambio') }, 'Cambio', el('small', {}, con ? `con ${nome(con)}` : 'pesca dal mazzo')),
+      el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno, onclick: () => gioca('cambio') }, 'Cambio', el('small', {}, dove)),
       el('button', { className: 'tasto calce', type: 'button', disabled: !mioTurno, onclick: () => gioca('tengo') }, 'Tengo'),
     );
   }
