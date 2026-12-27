@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Cucù by Ventotto</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="description" content="Il Cucù col morto e salta cavallo: carte napoletane tra amici, ognuno dal suo telefono.">
+  <meta name="theme-color" content="#10244f">
+  <meta property="og:title" content="Cucù by Ventotto">
+  <meta property="og:description" content="Ti aspettano al tavolo: carte napoletane tra amici, ognuno dal suo telefono.">
+  <link rel="icon" href="/icone/icona.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icone/icona-180.png">
+  <link rel="preload" href="/fonts/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/stile.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <p id="rete" class="rete" role="status" hidden>Connessione persa, sto rientrando…</p>
+
+  <!-- INGRESSO -->
+  <main id="ingresso" class="schermo ingresso" hidden>
+    <div class="ventaglio" aria-hidden="true">
+      <img src="/carte/coppe-9.webp" alt=""><img src="/carte/denari-10.webp" alt=""><img src="/carte/bastoni-8.webp" alt="">
+    </div>
+    <h1>Cucù <span class="firma">by Ventotto</span></h1>
+    <p class="sottotitolo">col morto e salta cavallo</p>
+    <form id="modulo" class="modulo" autocomplete="off">
+      <p id="invito" class="invito" hidden></p>
+      <label for="nome">Come ti chiami?</label>
+      <input id="nome" name="nome" maxlength="14" required autocapitalize="words" autocomplete="nickname" spellcheck="false" enterkeyhint="go">
+      <button id="crea" class="tasto limone" type="submit">Crea una stanza</button>
+      <div class="oppure"><span>oppure</span></div>
+      <label for="codice">Hai un codice?</label>
+      <div class="riga">
+        <input id="codice" name="codice" maxlength="4" autocapitalize="characters" spellcheck="false" placeholder="ABCD" enterkeyhint="go">
+        <button id="entra" class="tasto calce" type="submit">Entra</button>
+      </div>
+      <button id="altra" class="collegamento" type="button" hidden>Voglio creare un'altra stanza</button>
+    </form>
+    <button class="collegamento" type="button" data-apri="regole">Come si gioca</button>
+  </main>
+
+  <!-- SALA D'ATTESA -->
+  <main id="sala" class="schermo sala" hidden>
+    <header class="testata">
+      <button class="icona" type="button" data-apri="menu" aria-label="Menu"></button>
+      <h2>Sala d'attesa</h2>
+      <button class="icona" type="button" data-apri="chat" aria-label="Messaggi"></button>
+    </header>
+    <section class="invita" aria-label="Invita gli amici">
+      <div>
+        <p class="etichetta">Codice della stanza</p>
+        <p id="codiceGrande" class="codice"></p>
+        <button id="condividi" class="tasto calce piccolo" type="button">Manda il link</button>
+      </div>
+      <div id="qr" class="qr" role="img" aria-label="Codice QR per entrare nella stanza"></div>
+    </section>
+    <p id="avvisoRete" class="avviso" hidden></p>
+    <section class="posti">
+      <h3>Posti a tavola</h3>
+      <p id="aiutoPosti" class="aiuto"></p>
+      <div id="tavoloSala" class="tavolo anteprima"></div>
+    </section>
+    <section id="regolazioni" class="regolazioni" aria-label="Impostazioni"></section>
+    <div class="avvio"><button id="avvia" class="tasto limone" type="button">Inizia la partita</button></div>
+  </main>
+
+  <!-- PARTITA -->
+  <main id="partita" class="schermo partita" hidden>
+    <header class="testata">
+      <button class="icona" type="button" data-apri="menu" aria-label="Menu"></button>
+      <p id="titoloMano" class="titolo-mano"></p>
+      <button class="icona" type="button" data-apri="chat" aria-label="Messaggi"></button>
+    </header>
+    <div id="tavolo" class="tavolo">
+      <div id="centro" class="centro">
+        <img id="mazzo" class="mazzo" src="/carte/dorso.webp" alt="Mazzo">
+        <p id="annuncio" class="annuncio" role="status" aria-live="polite"></p>
+      </div>
+      <div id="grido" class="grido" aria-hidden="true"></div>
+    </div>
+    <section id="richiesta" class="richiesta" role="alertdialog" tabindex="-1" aria-labelledby="testoRichiesta" hidden></section>
+    <button id="ultima" class="ultima" type="button" data-apri="storico" aria-label="Ultime mosse"></button>
+    <section id="plancia" class="plancia" aria-label="La tua carta"></section>
+  </main>
+
+  <!-- VINCITORE -->
+  <section id="fine" class="fine" hidden>
+    <div id="coriandoli" class="coriandoli" aria-hidden="true"></div>
+    <div class="fine-dentro">
+      <img class="fine-carta" src="/carte/denari-10.webp" alt="">
+      <p class="fine-sopra">Ultimo vivo al tavolo</p>
+      <h2 id="vincitore"></h2>
+      <p id="fineSotto" class="fine-sotto"></p>
+      <button id="rivincita" class="tasto limone" type="button">Rivincita</button>
+      <button id="inSala" class="tasto calce" type="button">Cambia posti e regole</button>
+      <button class="collegamento" type="button" data-esci>Esci dalla stanza</button>
+    </div>
+  </section>
+
+  <!-- PANNELLI -->
+  <dialog id="menu"><div class="foglio"></div></dialog>
+  <dialog id="regole"><div class="foglio"><div id="testoRegole" class="testo"></div><button class="tasto calce" type="button" data-chiudi>Ho capito</button></div></dialog>
+  <dialog id="storico"><div class="foglio"><h2>Ultime mosse</h2><ol id="listaStorico" class="storico"></ol><button class="tasto calce" type="button" data-chiudi>Chiudi</button></div></dialog>
+  <dialog id="persona"><div class="foglio"></div></dialog>
+  <dialog id="chat"><div class="foglio foglio-chat">
+    <h2>Messaggi</h2>
+    <ol id="messaggi" class="messaggi" aria-live="polite"></ol>
+    <div id="frasi" class="frasi"></div>
+    <div id="reazioni" class="reazioni"></div>
+    <form id="scrivi" class="riga" autocomplete="off">
+      <input id="testo" maxlength="140" enterkeyhint="send" aria-label="Messaggio">
+      <button class="tasto limone" type="submit">Invia</button>
+    </form>
+    <button class="collegamento" type="button" data-chiudi>Torna al tavolo</button>
+  </div></dialog>
+  <div id="avvisi" class="avvisi" role="status" aria-live="polite"></div>
+  <noscript>Per giocare serve JavaScript.</noscript>
+</body>
+</html>

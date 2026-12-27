@@ -1,0 +1,16 @@
+# Su un server proprio (VPS): docker compose up -d --build
+# Caddy ottiene e rinnova da solo il certificato HTTPS.
+services:
+  cucu:
+    build: .
+    restart: unless-stopped
+    volumes: [partite:/app/dati]
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMINIO:-morto.marcocinquantasei.com} --to cucu:3000
+    ports: ["80:80", "443:443"]
+    volumes: [certificati:/data]
+volumes:
+  partite:
+  certificati:

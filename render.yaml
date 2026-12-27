@@ -1,0 +1,12 @@
+# https://render.com: New → Blueprint, scegliendo il repository con questa cartella.
+services:
+  - type: web
+    name: cucu-ventotto
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /salute
+    domains:
+      - morto.marcocinquantasei.com
