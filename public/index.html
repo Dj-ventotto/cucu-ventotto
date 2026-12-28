@@ -5,12 +5,13 @@
   <title>Cucù by Ventotto</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="description" content="Il Cucù col morto e salta cavallo: carte napoletane tra amici, ognuno dal suo telefono.">
-  <meta name="theme-color" content="#10244f">
+  <meta name="theme-color" content="#c92d24">
   <meta property="og:title" content="Cucù by Ventotto">
   <meta property="og:description" content="Ti aspettano al tavolo: carte napoletane tra amici, ognuno dal suo telefono.">
-  <link rel="icon" href="/icone/icona.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icone/icona-180.png">
-  <link rel="preload" href="/fonts/caprasimo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/icone/cucu.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icone/cucu-180.png">
+  <link rel="preload" href="/fonts/gravitas.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/stile.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -19,11 +20,14 @@
 
   <!-- INGRESSO -->
   <main id="ingresso" class="schermo ingresso" hidden>
-    <div class="ventaglio" aria-hidden="true">
-      <img src="/carte/coppe-9.webp" alt=""><img src="/carte/denari-10.webp" alt=""><img src="/carte/bastoni-8.webp" alt="">
-    </div>
-    <h1>Cucù <span class="firma">by Ventotto</span></h1>
-    <p class="sottotitolo">col morto e salta cavallo</p>
+    <header class="insegna">
+      <div class="ventaglio" aria-hidden="true">
+        <img src="/carte/coppe-9.webp" alt=""><img src="/carte/denari-10.webp" alt=""><img src="/carte/bastoni-8.webp" alt="">
+      </div>
+      <h1><span class="insegna-testo"><span>Cucù</span></span> <span class="firma">by Ventotto</span></h1>
+      <p class="sottotitolo">col morto e salta cavallo</p>
+    </header>
+    <div class="striscia"></div>
     <form id="modulo" class="modulo" autocomplete="off">
       <p id="invito" class="invito" hidden></p>
       <label for="nome">Come ti chiami?</label>
@@ -74,7 +78,6 @@
     </header>
     <div id="tavolo" class="tavolo">
       <div id="centro" class="centro">
-        <img id="mazzo" class="mazzo" src="/carte/dorso.webp" alt="Mazzo">
         <p id="annuncio" class="annuncio" role="status" aria-live="polite"></p>
       </div>
       <div id="grido" class="grido" aria-hidden="true"></div>
@@ -84,13 +87,16 @@
     <section id="plancia" class="plancia" aria-label="La tua carta"></section>
   </main>
 
+  <!-- LA CARTA PESCATA, IN GRANDE -->
+  <div id="svelo" class="svelo" aria-hidden="true" hidden></div>
+
   <!-- VINCITORE -->
   <section id="fine" class="fine" hidden>
     <div id="coriandoli" class="coriandoli" aria-hidden="true"></div>
     <div class="fine-dentro">
       <img class="fine-carta" src="/carte/denari-10.webp" alt="">
       <p class="fine-sopra">Ultimo vivo al tavolo</p>
-      <h2 id="vincitore"></h2>
+      <h2 class="insegna-testo"><span id="vincitore"></span></h2>
       <p id="fineSotto" class="fine-sotto"></p>
       <button id="rivincita" class="tasto limone" type="button">Rivincita</button>
       <button id="inSala" class="tasto calce" type="button">Cambia posti e regole</button>
@@ -102,7 +108,7 @@
   <dialog id="menu"><div class="foglio"></div></dialog>
   <dialog id="regole"><div class="foglio"><div id="testoRegole" class="testo"></div><button class="tasto calce" type="button" data-chiudi>Ho capito</button></div></dialog>
   <dialog id="storico"><div class="foglio"><h2>Ultime mosse</h2><ol id="listaStorico" class="storico"></ol><button class="tasto calce" type="button" data-chiudi>Chiudi</button></div></dialog>
-  <dialog id="pesca"><div class="foglio"></div></dialog>
+  <dialog id="pesca"><div class="pesca"></div></dialog>
   <dialog id="persona"><div class="foglio"></div></dialog>
   <dialog id="chat"><div class="foglio foglio-chat">
     <h2>Messaggi</h2>

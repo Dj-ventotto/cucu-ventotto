@@ -1,6 +1,8 @@
 // Parole, icone e piccoli aiuti per costruire la pagina.
 
 export const VALORI = ['', 'Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Donna', 'Cavallo', 'Re'];
+/** Nome lungo e corto, per i cartigli sul tavolo. */
+export const NOMI_CARTE = [[], ['Asso', 'A'], ['Due', '2'], ['Tre', '3'], ['Quattro', '4'], ['Cinque', '5'], ['Sei', '6'], ['Sette', '7'], ['Donna', 'Don.'], ['Cavallo', 'Cav.'], ['Re', 'Re']];
 export const nomeCarta = (c) => `${VALORI[c.valore]} di ${c.seme}`;
 export const immagine = (c) => `/carte/${c.seme}-${c.valore}.webp`;
 
@@ -21,16 +23,39 @@ export function el(tag, attributi = {}, ...figli) {
   return e;
 }
 
+const CUORE = 'M12 21.500C4 14.500 2 11 2 7.500 2 4.500 4.300 2 7 2c2 0 3.800 1 5 3.300C13.200 3 15 2 17 2c2.700 0 5 2.500 5 5.500 0 3.500-2 7-10 14z';
 const SVG = {
-  cuore: '<path d="M12 21C4 14.500 2 11 2 7.500 2 4.500 4.300 2.500 7 2.500c2 0 3.800 1 5 3 1.200-2 3-3 5-3 2.700 0 5 2 5 5 0 3.500-2 7-10 13.500z" fill="#ff5a45" stroke="#17203c" stroke-width="1.600"/>',
-  fantasma: '<path d="M3 26V12C3 5.500 7 1.500 12 1.500S21 5.500 21 12v14l-3-2.800-3 2.800-3-2.800L9 26l-3-2.800z" fill="currentColor" stroke="#17203c" stroke-width="1.400" stroke-linejoin="round"/><ellipse cx="8.700" cy="10.500" rx="1.700" ry="2.500" fill="#17203c"/><ellipse cx="15.300" cy="10.500" rx="1.700" ry="2.500" fill="#17203c"/><ellipse cx="12" cy="16.500" rx="1.900" ry="2.300" fill="#17203c"/>',
-  menu: '<path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/>',
-  chat: '<path d="M4 4h16a1.500 1.500 0 0 1 1.500 1.500v10A1.500 1.500 0 0 1 20 17h-8l-5 4v-4H4a1.500 1.500 0 0 1-1.500-1.500v-10A1.500 1.500 0 0 1 4 4z" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/>',
+  cuore: `<path d="${CUORE}" fill="#c92d24" stroke="#14100b" stroke-width="2.200"/>`,
+  vuoto: `<path d="${CUORE}" fill="#fdf5e4" stroke="#14100b" stroke-width="2.200"/>`,
+  fantasma: '<path d="M3 26V12C3 5.500 7 1.500 12 1.500S21 5.500 21 12v14l-3-2.800-3 2.800-3-2.800L9 26l-3-2.800z" fill="#fdf5e4" stroke="#14100b" stroke-width="1.200" stroke-linejoin="round"/><path d="M17.500 7.500v14M19.300 10v12" stroke="#14100b" stroke-width=".8"/><ellipse cx="8.500" cy="10.500" rx="1.800" ry="2.600" fill="#14100b"/><ellipse cx="14.500" cy="10.500" rx="1.800" ry="2.600" fill="#14100b"/><ellipse cx="11.500" cy="17" rx="1.900" ry="2.400" fill="#14100b"/>',
+  menu: '<path d="M3 5h18M3 12h18M3 19h18" stroke="currentColor" stroke-width="3"/>',
+  chat: '<path d="M2.500 4h19v13H12l-5 4.500V17H2.500z" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linejoin="round"/><path d="M6.500 8.500h11M6.500 12.500h7" stroke="currentColor" stroke-width="1.600"/>',
 };
 export function icona(nome) {
   const t = document.createElement('template');
   t.innerHTML = `<svg viewBox="0 0 24 ${nome === 'fantasma' ? 28 : 24}" aria-hidden="true">${SVG[nome]}</svg>`;
   return t.content.firstChild;
+}
+
+/** Il sole che conta il tempo: 24 raggi che si spengono. Con `testo` ha i secondi al centro. */
+export function sole(testo = false) {
+  const raggi = Array.from({ length: 24 }, (_, i) => {
+    const t = -Math.PI / 2 + (i / 24) * 2 * Math.PI;
+    const p = (r, d) => `${(r * Math.cos(t + d)).toFixed(1)} ${(r * Math.sin(t + d)).toFixed(1)}`;
+    return `<path d="M${p(27, -0.115)}L${p(41, 0)}L${p(27, 0.115)}Z"/>`;
+  }).join('');
+  const t = document.createElement('template');
+  t.innerHTML = `<svg class="sole" viewBox="-46 -46 92 92" aria-hidden="true"><circle r="45" fill="#fdf5e4"/><circle r="43" fill="#14100b"/>${raggi}${testo ? '<circle r="25" fill="#fdf5e4"/><text y="7" text-anchor="middle" font-size="20" font-weight="800"></text>' : ''}</svg>`;
+  const svg = t.content.firstChild;
+  const punte = [...svg.querySelectorAll('path')];
+  return {
+    el: svg,
+    segna(quota, scritta = '') {
+      const accesi = Math.ceil(quota * 24);
+      punte.forEach((p, i) => p.classList.toggle('spento', i < 24 - accesi));
+      if (testo) svg.querySelector('text').textContent = scritta;
+    },
+  };
 }
 
 const elenco = (v) => (v.length < 2 ? v.join('') : `${v.slice(0, -1).join(', ')} e ${v.at(-1)}`);

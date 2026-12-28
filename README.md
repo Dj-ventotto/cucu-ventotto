@@ -94,6 +94,6 @@ Il gioco deve girare in **un solo processo**: le stanze stanno in memoria.
 ## Fonti e licenze
 
 - **Carte**: scansioni di *Trocche100*, [Wikimedia Commons, Category:Naples deck](https://commons.wikimedia.org/wiki/Category:Naples_deck), indicate come pubblico dominio. Ridimensionate, scaldate nei colori e senza il marchio del fabbricante, che compariva su tre carte (`scripts/prepara-carte.mjs`).
-- **Icone e riggiole**: disegni originali (`scripts/genera-icone.mjs`).
-- **Caratteri**: Caprasimo e Atkinson Hyperlegible, SIL Open Font License (testi in `public/fonts`).
+- **Disegno**: Claude Design, a partire dalle carte. Icone, raggi e striscia escono da `scripts/genera-icone.mjs`.
+- **Caratteri**: Gravitas One (titoli) e Besley (testi), SIL Open Font License (testi in `public/fonts`).
 - **QR**: qrcode-generator di Kazuhiko Arase, licenza MIT.

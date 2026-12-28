@@ -21,8 +21,6 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "@fontsource/atkinson-hyperlegible": "^6.0.0",
-    "@fontsource/caprasimo": "^6.0.0",
     "qrcode-generator": "^2.0.4",
     "sharp": "^0.35.6",
     "socket.io-client": "^4.8.4"

@@ -2,7 +2,7 @@ import { io } from '/socket.io/socket.io.esm.min.js';
 import qrcode from '/vendor/qrcode.mjs';
 import { Tavolo, pausa } from '/tavolo.js';
 import { suona, sblocca, suoniAccesi, accendiSuoni } from '/suoni.js';
-import { el, icona, immagine, nomeCarta, racconta, VALORI, FRASI_MORTO, FRASI_VIVI, REAZIONI } from '/testi.js';
+import { el, icona, immagine, nomeCarta, racconta, sole, VALORI, FRASI_MORTO, FRASI_VIVI, REAZIONI } from '/testi.js';
 
 const $ = (id) => document.getElementById(id);
 const TIMER = [0, 15, 20, 30, 45, 60];
@@ -128,6 +128,7 @@ function interrompi() {
   epoca += 1;
   occupato = false;
   tavolo.zittisci();
+  $('svelo').hidden = true;
 }
 
 socket.on('stato', (s) => {
@@ -181,17 +182,19 @@ async function anima(s, superata) {
         S = { ...s, partita: appenaDate(s) };
         disegna();
         suona('carta');
+        $('annuncio').replaceChildren(`Mano\u00a0${s.partita.mano}`);
         await tavolo.distribuisci(s.partita.giocatori.filter((p) => p.haCarta).map((p) => p.id));
         break;
       case 'tengo': await pausa(350); break;
       case 'fermo':
         $('annuncio').classList.remove('mio');
         $('annuncio').replaceChildren(e.chi === s.io ? 'Passi' : `${nome(e.chi)} passa`, el('small', {}, `ha${e.chi === s.io ? 'i' : ''} il ${VALORI[e.carta.valore]}`));
+        adattaAnnuncio();
         await pausa(800);
         break;
       case 'scambio':
         suona('carta');
-        if ([e.chi, e.con].includes(s.io)) $('plancia').querySelector('.mia')?.classList.remove('girata');
+        if ([e.chi, e.con].includes(s.io)) await copriMia();
         await tavolo.scambia(e.chi, e.con);
         break;
       case 'cucu':
@@ -208,14 +211,15 @@ async function anima(s, superata) {
         suona('carta');
         await manoAlMazzo(e, s.io);
         if (superata()) return;
-        if (e.chi === s.io) $('plancia').querySelector('.mia')?.classList.remove('girata');
+        if (e.chi === s.io) await copriMia();
         await tavolo.vola('mazzo', e.chi);
         if (superata()) return;
         // Chi pesca guarda la sua carta; se è il cartaro, gli altri aspettano prima che si scopra tutto.
         const carta = s.partita.giocatori.find((p) => p.id === e.chi)?.carta;
-        if (e.chi === s.io && carta) await tavolo.grida('Hai pescato', carta, GUARDA);
+        if (e.chi === s.io && carta) await svela(carta);
         else if (s.partita.fase !== 'turno') {
-          $('annuncio').replaceChildren(`${nome(e.chi)} guarda la carta pescata…`);
+          $('annuncio').replaceChildren(nome(e.chi), el('small', {}, 'guarda la carta pescata…'));
+          adattaAnnuncio();
           await pausa(GUARDA);
         }
         break;
@@ -229,7 +233,7 @@ async function anima(s, superata) {
         break;
       case 'scoperta':
         $('annuncio').classList.remove('mio');
-        $('annuncio').replaceChildren('Si scoprono le carte');
+        $('annuncio').replaceChildren('Giù le carte!');
         for (const { id, carta } of e.carte) mostraScoperta(id, carta, false);
         suona('carta');
         await pausa(1100);
@@ -240,7 +244,7 @@ async function anima(s, superata) {
         await pausa(1000);
         break;
       case 'richiesta': suona('morto'); break;
-      case 'vitaPassata': suona('vita'); await tavolo.vola(e.da, e.a, { durata: 900, curva: 50 }); break;
+      case 'vitaPassata': suona('vita'); await tavolo.cuore(e.da, e.a); break;
       case 'vittoria': await pausa(1200); if (!superata()) suona('vittoria'); break;
       default:
     }
@@ -259,12 +263,36 @@ function appenaDate(s) {
 async function manoAlMazzo(e, io) {
   const mio = e.chi === io;
   $('annuncio').replaceChildren(e.modo === 'smezza'
-    ? (mio ? 'Smezzi…' : `${nome(e.chi)} smezza…`)
-    : (mio ? 'Conti…' : `${nome(e.chi)} conta…`));
+    ? (mio ? 'Smezzi' : `${nome(e.chi)} smezza`)
+    : (mio ? 'Conti' : `${nome(e.chi)} conta`));
+  adattaAnnuncio();
   await tavolo.preparaMazzo(e);
 }
 
-function mostraScoperta(id, faccia, bassa) { tavolo.mostraCarta(id, { faccia, bassa }); }
+function mostraScoperta(id, faccia, bassa) {
+  tavolo.mostraCarta(id, { faccia, bassa });
+  if (id === S.io) miaCarta()?.classList.toggle('bassa', Boolean(bassa));
+}
+
+const miaCarta = () => $('plancia').querySelector('.mia');
+
+/** La mia carta si copre prima di lasciare la mano. */
+async function copriMia() {
+  miaCarta()?.classList.remove('girata');
+  await pausa(300);
+}
+
+/** «Hai pescato»: la carta a tutto schermo, solo per chi pesca. */
+async function svela(carta) {
+  const box = $('svelo');
+  const c = el('div', { className: 'cartina' }, el('div', { className: 'gira' }, el('img', { src: '/carte/dorso.webp', alt: '' }), el('img', { src: immagine(carta), alt: '' })));
+  box.replaceChildren(el('p', { className: 'svelo-titolo' }, 'Hai pescato'), c, el('p', { className: 'svelo-nome' }, nomeCarta(carta)));
+  box.hidden = false;
+  c.getBoundingClientRect();
+  c.classList.add('girata');
+  await pausa(GUARDA);
+  if (box.contains(c)) box.hidden = true;
+}
 
 /* ============================================================= disegno */
 
@@ -275,12 +303,14 @@ const sonoCapo = () => S.capo === S.io;
 const inCorso = () => Boolean(S.partita) && S.partita.fase !== 'finita';
 const sonoMorto = () => inCorso() && giocatore(S.io)?.vite === 0;
 
-const tavolo = new Tavolo($('tavolo'), { alTocco: apriPersona });
+const tavolo = new Tavolo($('tavolo'), { alTocco: apriPersona, mia: miaCarta, conMazzo: true });
+tavolo.alCambio = () => adattaAnnuncio();
 const tavoloSala = new Tavolo($('tavoloSala'), { alTocco: toccaPosto });
 
 function schermata(quale) {
   for (const id of ['ingresso', 'sala', 'partita']) $(id).hidden = id !== quale;
   if (quale !== 'partita') $('fine').hidden = true;
+  document.querySelector('meta[name=theme-color]').content = quale === 'ingresso' ? '#c92d24' : '#fdf5e4';
 }
 
 function disegna() {
@@ -413,13 +443,14 @@ function disegnaPartita() {
     nome: nome(p.id),
     tinta: tinta(p.id),
     vite: p.vite,
+    massimo: S.impostazioni.vite,
+    perde: g.fase !== 'turno' && g.esito?.perdenti.includes(p.id),
     morto: p.vite === 0,
     assente: !persona(p.id).connesso,
     mazziere: p.id === g.mazziere,
     turno: p.id === g.diTurno,
-    // La propria carta si legge in grande sotto: al tavolo resta coperta finché non è di tutti.
     carta: p.haCarta ? {
-      faccia: p.id !== S.io || p.mostrata || g.fase !== 'turno' ? p.carta : null,
+      faccia: p.carta,
       bassa: g.fase !== 'turno' && g.esito?.perdenti.includes(p.id),
     } : null,
   })), S.io);
@@ -431,17 +462,26 @@ function disegnaPartita() {
   const a = $('annuncio');
   a.classList.toggle('mio', g.diTurno === S.io);
   a.replaceChildren(...annuncio(g));
-  $('mazzo').hidden = g.fase !== 'turno';
+  adattaAnnuncio();
+  tavolo.mostraMazzo(g.fase === 'turno');
 
   disegnaPlancia(g, io);
   disegnaRichiesta(g);
   disegnaFine(g);
 }
 
+/** Un nome lungo rimpicciolisce il titolo, invece di finire sotto le carte. */
+function adattaAnnuncio() {
+  const a = $('annuncio');
+  a.style.fontSize = '';
+  if (!a.clientWidth) return;
+  for (let px = parseFloat(getComputedStyle(a).fontSize); px > 12 && a.scrollWidth > a.clientWidth + 1; px -= 1) a.style.fontSize = `${px - 1}px`;
+}
+
 function annuncio(g) {
   if (g.fase === 'turno') {
     if (!g.diTurno) return [];
-    return [g.diTurno === S.io ? 'Tocca a te!' : `Tocca a ${nome(g.diTurno)}`, el('small', { id: 'secondi' })];
+    return [g.diTurno === S.io ? 'Tocca a\u00a0te!' : `Tocca a ${nome(g.diTurno)}`, el('small', { id: 'secondi' })];
   }
   const { esito } = g;
   if (esito?.motivo === 'pochi') return ['Si ridanno le carte', el('small', {}, 'In mano è rimasto uno solo')];
@@ -497,7 +537,7 @@ function disegnaPlancia(g, io) {
     comandi.append(el('p', { className: 'nome-carta' }, nomeCarta(io.carta)), el('p', {}, `Il ${VALORI[io.carta.valore]} non si cambia: il tuo turno passa da solo.`));
   } else {
     const con = prossimo(g);
-    const dove = !con ? 'smezzi il mazzo o conti le carte' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
+    const dove = !con ? 'smezzi o conti' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
     comandi.append(
       el('p', { className: 'nome-carta' }, nomeCarta(io.carta)),
       el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno, onclick: () => (con ? gioca('cambio') : apriPesca()) }, con ? 'Cambio' : 'Pesca', el('small', {}, dove)),
@@ -512,6 +552,7 @@ function disegnaPlancia(g, io) {
     const c = uguale ? vecchia : el('div', { className: 'cartina mia' }, el('div', { className: 'gira' },
       el('img', { src: '/carte/dorso.webp', alt: '' }), el('img', { className: 'fronte', src, alt: nomeCarta(io.carta) })));
     c.dataset.src = src;
+    c.classList.toggle('bassa', g.fase !== 'turno' && Boolean(g.esito?.perdenti.includes(S.io)));
     plancia.replaceChildren(c, comandi);
     if (!c.classList.contains('girata')) { c.getBoundingClientRect(); c.classList.add('girata'); }
   } else plancia.replaceChildren(comandi);
@@ -522,37 +563,50 @@ function apriPesca() {
   const quante = S.partita.nelMazzo;
   const mia = giocatore(S.io).carta;
   $('pesca').dataset.turno = S.turnoId;
+  orologio = sole(true);
   const dorsi = Array.from({ length: quante }, (_, k) => {
     const c = el('img', { src: '/carte/dorso.webp', alt: '', draggable: false });
-    c.style.left = `calc((100% - var(--dorso)) * ${quante > 1 ? k / (quante - 1) : 0})`;
     c.style.zIndex = quante - k; // la prima è quella in cima
     return c;
   });
   const cursore = el('input', { type: 'range', min: 1, max: quante, 'aria-label': 'Quante carte conti' });
   const numero = el('output');
-  const meno = el('button', { type: 'button', 'aria-label': 'Una carta in meno', onclick: () => segna(+cursore.value - 1) }, '−');
-  const piu = el('button', { type: 'button', 'aria-label': 'Una carta in più', onclick: () => segna(+cursore.value + 1) }, '+');
+  const meno = el('button', { className: 'quadro', type: 'button', 'aria-label': 'Una carta in meno', onclick: () => segna(+cursore.value - 1) }, '−');
+  const piu = el('button', { className: 'quadro', type: 'button', 'aria-label': 'Una carta in più', onclick: () => segna(+cursore.value + 1) }, '+');
   const prendi = el('button', { className: 'tasto limone', type: 'button', onclick: () => pesca(+cursore.value) });
+  const APERTO = 62; // gradi del ventaglio, con un varco intorno alla carta scelta
+  const VARCO = 8;
   function segna(n) {
     cursore.value = n;
-    const v = +cursore.value;
-    dorsi.forEach((c, k) => { c.classList.toggle('contata', k < v - 1); c.classList.toggle('presa', k === v - 1); });
-    numero.textContent = v;
-    meno.disabled = v <= 1;
-    piu.disabled = v >= quante;
-    prendi.textContent = `Prendo la ${v}ª carta`;
+    const v = +cursore.value - 1;
+    dorsi.forEach((c, k) => {
+      const gradi = -APERTO / 2 + (k < v ? 0 : k === v ? VARCO * 0.8 : VARCO) + (k / Math.max(1, quante - 1)) * (APERTO - VARCO);
+      c.style.transform = `rotate(${gradi.toFixed(2)}deg) translateY(${-(150 + (k === v ? 44 : k < v ? -8 : 0))}px)`;
+      c.classList.toggle('presa', k === v);
+    });
+    numero.textContent = v + 1;
+    meno.disabled = v <= 0;
+    piu.disabled = v >= quante - 1;
+    prendi.textContent = `Prendo la ${v + 1}ª carta`;
   }
   cursore.addEventListener('input', () => segna(+cursore.value));
   const pesca = (scelta) => { $('pesca').close(); gioca('cambio', scelta); };
+  dorsi.forEach((c, k) => { c.style.transform = `translate(${-k * 0.35}px, ${-170 + k * 0.5}px)`; });
   apriPannello('pesca',
-    el('h2', {}, 'Come peschi?'),
-    el('p', {}, `La tua carta: ${nomeCarta(mia)}. Nel mazzo ce ne sono ${quante}.`, el('b', { className: 'secondi' })),
-    el('button', { className: 'tasto calce', type: 'button', onclick: () => pesca('smezza') }, 'Smezza il mazzo'),
-    el('div', { className: 'oppure' }, el('span', {}, 'oppure conta le carte')),
-    el('div', { className: 'steso' }, ...dorsi, cursore),
-    el('div', { className: 'passo' }, meno, numero, piu),
+    el('section', {},
+      el('div', { className: 'pesca-testa' },
+        el('img', { src: immagine(mia), alt: nomeCarta(mia) }),
+        el('div', {}, el('h2', {}, 'Come peschi?'), el('p', {}, `La tua carta: ${nomeCarta(mia)}. Nel mazzo ce ne sono ${quante}.`)),
+        orologio.el),
+      el('button', { className: 'tasto calce', type: 'button', onclick: () => pesca('smezza') }, 'Smezza il mazzo')),
+    el('div', { className: 'striscia' }),
+    el('p', { className: 'pesca-oppure' }, 'oppure conta le carte'),
+    el('div', { className: 'steso' }, el('div', {}, ...dorsi), cursore),
+    el('div', { className: 'pesca-numero' }, meno, numero, piu),
     prendi,
     el('button', { className: 'collegamento', type: 'button', 'data-chiudi': true }, 'Ci ripenso'));
+  segnaTempo();
+  dorsi[0].getBoundingClientRect(); // il mazzo parte chiuso e si apre
   segna(1);
 }
 
@@ -738,7 +792,7 @@ function apriChat() {
   nonLetti = 0;
   const morto = sonoMorto();
   const ciSonoMorti = inCorso() && S.partita.giocatori.some((p) => p.vite === 0);
-  $('testo').placeholder = morto ? 'Provoca i vivi…' : ciSonoMorti ? 'Scrivi… ma non al morto!' : 'Scrivi al tavolo…';
+  $('testo').placeholder = morto ? 'Provoca i vivi…' : ciSonoMorti ? 'Non al morto!' : 'Scrivi al tavolo…';
   $('frasi').replaceChildren(...(morto ? FRASI_MORTO : FRASI_VIVI).map((f) => el('button', { type: 'button', onclick: () => manda(f) }, f)));
   $('reazioni').replaceChildren(...REAZIONI.map((r) => el('button', { type: 'button', 'aria-label': `Reazione ${r}`, onclick: () => { $('chat').close(); chiedi('reazione', { emoji: r }); } }, r)));
   disegnaMessaggi();
@@ -793,20 +847,19 @@ setInterval(() => {
   }
 }, 500);
 
-// Conto alla rovescia: anello intorno a chi è di turno e secondi al centro.
-setInterval(() => {
+// Conto alla rovescia: il sole dietro a chi è di turno, i secondi al centro e nel pannello del cartaro.
+let orologio = null;
+function segnaTempo() {
   if (!S?.partita || S.partita.fase !== 'turno' || !S.partita.diTurno) return;
-  const s = $('secondi');
-  const { timer } = S.impostazioni;
-  if (S.restano === null) { tavolo.quota(S.partita.diTurno, 1); if (s) s.textContent = ''; return; }
-  const resta = Math.max(0, S.restano - (performance.now() - S.ricevuto)) / 1000;
-  const pieno = timer || 15;
-  tavolo.quota(S.partita.diTurno, Math.min(1, resta / pieno).toFixed(3));
-  const testo = `${Math.min(pieno, Math.ceil(resta))} s`;
-  if (s) s.textContent = testo;
-  const p = $('pesca').open && $('pesca').querySelector('.secondi');
-  if (p) p.textContent = testo;
-}, 200);
+  const pieno = S.impostazioni.timer || 15;
+  const resta = S.restano === null ? null : Math.max(0, S.restano - (performance.now() - S.ricevuto)) / 1000;
+  const quota = resta === null ? 1 : Math.min(1, resta / pieno);
+  const testo = resta === null ? '' : `${Math.min(pieno, Math.ceil(resta))} s`;
+  tavolo.quota(S.partita.diTurno, quota);
+  if ($('secondi')) $('secondi').textContent = testo;
+  if ($('pesca').open) orologio?.segna(quota, testo);
+}
+setInterval(segnaTempo, 200);
 
 let blocco = null;
 async function tieniAcceso() {
