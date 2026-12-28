@@ -111,7 +111,7 @@ export function nuovaMano(g, { mazzo, caso = randomInt } = {}) {
   for (const p of g.giocatori) p.carta = null;
   for (const id of g.ordine) giocatore(g, id).carta = inVista(g.mazzo.shift());
 
-  return [{ tipo: 'mano', mano: g.mano, mazziere: g.mazziere }];
+  return [{ tipo: 'mano', mano: g.mano, mazziere: g.mazziere }, ...passaFermi(g)];
 }
 
 /* ------------------------------------------------------------------ */
@@ -129,7 +129,24 @@ export function tengo(g, id, { automatico = false } = {}) {
 }
 
 /** Cavallo e Re non si cambiano: né li si può prendere, né chi li ha può darli via. */
-export const bloccata = (carta) => carta.valore >= CAVALLO;
+const bloccata = (carta) => carta.valore >= CAVALLO;
+
+/** Chi non ha niente da scegliere: ha un Re, o un Cavallo. L'ultimo però col Cavallo può pescare. */
+function fermo(g, k) {
+  const { carta } = giocatore(g, g.ordine[k]);
+  return bloccata(carta) && !(carta.valore === CAVALLO && k === g.ordine.length - 1);
+}
+
+/** Il turno salta da solo chi è fermo; se non resta nessuno si scoprono le carte. */
+function passaFermi(g) {
+  const eventi = [];
+  while (g.turno < g.ordine.length && fermo(g, g.turno)) {
+    const chi = diTurno(g);
+    eventi.push({ tipo: 'fermo', chi, carta: faccia(giocatore(g, chi).carta) });
+    g.turno += 1;
+  }
+  return g.turno >= g.ordine.length ? [...eventi, ...scopri(g)] : eventi;
+}
 
 /**
  * Da che punto del mazzo si pesca, contando da 1 (la carta in cima).
@@ -152,9 +169,6 @@ function puntoDiPesca(g, scelta, caso) {
 export function cambio(g, id, { pesca = 1, caso = randomInt } = {}) {
   controllaTurno(g, id);
   const io = giocatore(g, id);
-  if (bloccata(io.carta)) {
-    throw new ErroreGioco(`${io.carta.valore === RE ? 'Il Re' : 'Il Cavallo'} non si cambia.`);
-  }
   // Si pesca se dopo di me non c'è nessuno, o solo Cavalli. La scelta si controlla prima di toccare le carte.
   const siPesca = g.ordine.slice(g.turno + 1).every((x) => giocatore(g, x).carta.valore === CAVALLO);
   const punto = siPesca ? puntoDiPesca(g, pesca, caso) : null;
@@ -192,7 +206,7 @@ export function cambio(g, id, { pesca = 1, caso = randomInt } = {}) {
 
 function avanza(g) {
   g.turno += 1;
-  return g.turno >= g.ordine.length ? scopri(g) : [];
+  return passaFermi(g);
 }
 
 /* ------------------------------------------------------------------ */
@@ -256,7 +270,7 @@ function togliDallaMano(g, id) {
     g.esito = { annullata: true, motivo: 'pochi', perdenti: [], morti: [] };
     return [{ tipo: 'annullata', motivo: 'pochi' }];
   }
-  return g.turno >= g.ordine.length ? scopri(g) : [];
+  return passaFermi(g);
 }
 
 /** Il giocatore lascia la partita per sempre. */

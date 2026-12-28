@@ -110,16 +110,17 @@ test('non si gioca fuori turno né due volte', () => {
 test('Re: Cucù! blocca lo scambio e viene mostrato', () => {
   const g = tavolo(3, [2, RE, 4]);
   const e = cambio(g, 'A');
-  assert.deepEqual(e, [{ tipo: 'cucu', chi: 'A', da: 'B', carta: { seme: 'coppe', valore: RE } }]);
+  const carta = { seme: 'coppe', valore: RE };
+  assert.deepEqual(e, [{ tipo: 'cucu', chi: 'A', da: 'B', carta }, { tipo: 'fermo', chi: 'B', carta }]);
   assert.equal(val(g, 'A'), 2);
   assert.equal(val(g, 'B'), RE);
   assert.equal(giocatore(g, 'B').carta.mostrata, true);
-  assert.equal(diTurno(g), 'B');
+  assert.equal(diTurno(g), 'C', 'chi ha il Re non ha niente da scegliere');
 });
 
 test('Re del mazziere: blocca anche lui', () => {
   const g = tavolo(2, [2, RE]);
-  assert.deepEqual(tipi(cambio(g, 'A')), ['cucu']);
+  assert.deepEqual(tipi(cambio(g, 'A')), ['cucu', 'fermo', 'scoperta']);
   assert.equal(val(g, 'A'), 2);
 });
 
@@ -127,24 +128,24 @@ test('Re del mazziere: blocca anche lui', () => {
 
 test('Salta cavallo: lo scambio passa al giocatore dopo', () => {
   const g = tavolo(4, [2, CAVALLO, 7, 5]);
-  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'scambio']);
+  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'scambio', 'fermo']);
   assert.equal(val(g, 'A'), 7);
   assert.equal(val(g, 'B'), CAVALLO);
   assert.equal(val(g, 'C'), 2);
   assert.equal(giocatore(g, 'B').carta.mostrata, true);
-  assert.equal(diTurno(g), 'B', 'chi ha il Cavallo gioca comunque il suo turno');
+  assert.equal(diTurno(g), 'C', 'chi ha il Cavallo passa da solo');
 });
 
 test('più Cavalli di fila', () => {
   const g = tavolo(5, [1, CAVALLO, CAVALLO, CAVALLO, 6]);
-  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'salta', 'salta', 'scambio']);
+  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'salta', 'salta', 'scambio', 'fermo', 'fermo', 'fermo']);
   assert.equal(val(g, 'A'), 6);
   assert.equal(val(g, 'E'), 1);
 });
 
 test('Cavallo e poi Re: si salta e poi Cucù', () => {
   const g = tavolo(4, [2, CAVALLO, RE, 5]);
-  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'cucu']);
+  assert.deepEqual(tipi(cambio(g, 'A')), ['salta', 'cucu', 'fermo', 'fermo']);
   assert.equal(val(g, 'A'), 2);
 });
 
@@ -163,19 +164,49 @@ test('saltando oltre il mazziere, se si pesca un Re si tiene la propria carta', 
   assert.equal(val(g, 'A'), 2);
 });
 
-/* ------------------------------------------- Cavallo e Re non si cambiano */
+/* ------------------------------------------------ Cavallo e Re: si passa */
 
-test('chi ha un Cavallo o un Re può solo tenere, anche da mazziere', () => {
-  for (const valore of [CAVALLO, RE]) {
-    const g = tavolo(2, [valore, valore, 5]);
-    assert.throws(() => cambio(g, 'A'), /non si cambia/);
-    assert.equal(diTurno(g), 'A', 'il rifiuto non consuma il turno');
-    tengo(g, 'A');
-    assert.throws(() => cambio(g, 'B', { pesca: 'smezza' }), /non si cambia/);
-    assert.equal(g.mazzo.length, 1);
-    tengo(g, 'B');
-    assert.equal(g.fase, 'scoperta');
-  }
+test('chi ha un Cavallo o un Re passa da solo, anche appena date le carte', () => {
+  const g = tavolo(5, [RE, CAVALLO, 4, RE, 6]);
+  assert.equal(diTurno(g), 'C');
+  assert.throws(() => tengo(g, 'A'), /turno/);
+  assert.deepEqual(tipi(tengo(g, 'C')), ['tengo', 'fermo']);
+  assert.equal(diTurno(g), 'E');
+});
+
+test('il mazziere col Cavallo può tenere o pescare', () => {
+  let g = tavolo(2, [5, CAVALLO, 3]);
+  tengo(g, 'A');
+  assert.equal(diTurno(g), 'B');
+  assert.deepEqual(tipi(cambio(g, 'B', { pesca: 'smezza' })), ['pesca', 'scoperta']);
+  assert.equal(val(g, 'B'), 3);
+  g = tavolo(2, [5, CAVALLO, RE]);
+  tengo(g, 'A');
+  assert.deepEqual(tipi(cambio(g, 'B')), ['pescaRe', 'scoperta']);
+  assert.equal(val(g, 'B'), CAVALLO);
+  g = tavolo(2, [5, CAVALLO, 3]);
+  tengo(g, 'A');
+  assert.deepEqual(tipi(tengo(g, 'B')), ['tengo', 'scoperta']);
+});
+
+test('il mazziere col Re passa da solo e si scoprono le carte', () => {
+  const g = tavolo(2, [5, RE]);
+  assert.deepEqual(tipi(tengo(g, 'A')), ['tengo', 'fermo', 'scoperta']);
+  assert.deepEqual(vite(g), { A: 2, B: 3 });
+});
+
+test('se nessuno può scegliere la mano finisce appena date le carte', () => {
+  const g = creaPartita({ ids: ['A', 'B'], vite: 1, caso: () => 0 });
+  const e = nuovaMano(g, { mazzo: mazzoDi(CAVALLO, RE) });
+  assert.deepEqual(tipi(e), ['mano', 'fermo', 'fermo', 'scoperta', 'vittoria']);
+  assert.equal(g.vincitore, g.mazziere);
+});
+
+test('se chi era di turno muore, chi segue col Re passa da solo', () => {
+  const g = conMorto(1, [5, RE, 7]);
+  miHaParlato(g, 'A', 'B', 0);
+  assert.deepEqual(tipi(rispondi(g, 'B', g.richiesta.id, true, 1)), ['vitaPassata', 'fermo']);
+  assert.equal(diTurno(g), 'D');
 });
 
 /* ------------------------------------------------------------- mazziere */
@@ -465,7 +496,7 @@ test('ognuno vede solo la propria carta finché non si scoprono, più Cavalli e 
   assert.deepEqual(viste('spettatore'), { A: null, B: CAVALLO, C: null, D: null });
   cambio(g, 'A'); // salta B, scambia con C
   assert.deepEqual(viste('D'), { A: null, B: CAVALLO, C: null, D: 5 });
-  for (const id of 'BCD') tengo(g, id);
+  for (const id of 'CD') tengo(g, id); // B ha il Cavallo: passa da solo
   assert.deepEqual(viste('spettatore'), { A: 7, B: CAVALLO, C: 2, D: 5 });
 });
 
@@ -492,7 +523,7 @@ test('2000 partite casuali con morti che chiedono vite: sempre un vincitore', ()
     while (g.fase !== 'finita') {
       assert.ok(++passi < 20_000, 'partita infinita');
       ora += 1000;
-      if (g.fase !== 'turno') { nuovaMano(g, { caso }); }
+      if (g.fase !== 'turno') { nuovaMano(g, { caso }); if (g.fase !== 'turno') continue; } // tutti fermi
       const inGioco = g.ordine.length;
       assert.ok(inGioco >= 2);
       const morti = g.giocatori.filter((p) => p.vite === 0 && !p.uscito);
@@ -509,7 +540,8 @@ test('2000 partite casuali con morti che chiedono vite: sempre un vincitore', ()
       scadiRichiesta(g, ora);
       if (g.fase === 'turno') {
         const id = diTurno(g);
-        if (caso(2) || val(g, id) >= CAVALLO) tengo(g, id);
+        assert.ok(val(g, id) < CAVALLO || (val(g, id) === CAVALLO && id === g.ordine.at(-1)), 'tocca a chi è fermo');
+        if (caso(2)) tengo(g, id);
         else cambio(g, id, { pesca: caso(2) ? 'smezza' : 1 + caso(g.mazzo.length), caso });
       }
       assert.ok(g.giocatori.every((p) => p.vite >= 0));

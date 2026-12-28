@@ -178,12 +178,17 @@ async function anima(s, superata) {
     switch (e.tipo) {
       case 'mano':
         chiudiPannelli();
-        S = { ...s, partita: { ...s.partita, diTurno: null } };
+        S = { ...s, partita: appenaDate(s) };
         disegna();
         suona('carta');
         await tavolo.distribuisci(s.partita.giocatori.filter((p) => p.haCarta).map((p) => p.id));
         break;
       case 'tengo': await pausa(350); break;
+      case 'fermo':
+        $('annuncio').classList.remove('mio');
+        $('annuncio').replaceChildren(e.chi === s.io ? 'Passi' : `${nome(e.chi)} passa`, el('small', {}, `ha${e.chi === s.io ? 'i' : ''} il ${VALORI[e.carta.valore]}`));
+        await pausa(800);
+        break;
       case 'scambio':
         suona('carta');
         if ([e.chi, e.con].includes(s.io)) $('plancia').querySelector('.mia')?.classList.remove('girata');
@@ -240,6 +245,15 @@ async function anima(s, superata) {
       default:
     }
   }
+}
+
+/** La mano com'era appena distribuita: se nessuno può scegliere, `s` racconta già la fine. */
+function appenaDate(s) {
+  const fine = s.eventi.find((e) => e.tipo === 'scoperta' && !e.annullata);
+  return {
+    ...s.partita, fase: 'turno', esito: null, diTurno: null,
+    giocatori: s.partita.giocatori.map((p) => (fine?.perdenti.includes(p.id) ? { ...p, vite: p.vite + 1 } : p)),
+  };
 }
 
 async function manoAlMazzo(e, io) {
@@ -478,14 +492,15 @@ function disegnaPlancia(g, io) {
     comandi.append(el('button', { className: 'tasto limone', type: 'button', disabled: pronto, onclick: () => chiedi('pronto') }, pronto ? 'Aspettiamo gli altri…' : 'Prossima mano'));
   } else if (!io.haCarta) {
     comandi.append(el('p', { className: 'nome-carta' }, 'Sei tornato in vita!'), el('p', {}, 'Ricevi la carta dalla prossima mano.'));
+  } else if (io.carta.valore === 10 || (io.carta.valore === 9 && g.ultimo !== S.io)) {
+    // Niente da scegliere: il turno passa da solo.
+    comandi.append(el('p', { className: 'nome-carta' }, nomeCarta(io.carta)), el('p', {}, `Il ${VALORI[io.carta.valore]} non si cambia: il tuo turno passa da solo.`));
   } else {
     const con = prossimo(g);
-    const ferma = io.carta.valore >= 9; // Cavallo e Re non si cambiano
-    const dove = ferma ? `il ${VALORI[io.carta.valore]} non si cambia`
-      : !con ? 'smezzi il mazzo o conti le carte' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
+    const dove = !con ? 'smezzi il mazzo o conti le carte' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
     comandi.append(
       el('p', { className: 'nome-carta' }, nomeCarta(io.carta)),
-      el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno || ferma, onclick: () => (con ? gioca('cambio') : apriPesca()) }, con || ferma ? 'Cambio' : 'Pesca', el('small', {}, dove)),
+      el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno, onclick: () => (con ? gioca('cambio') : apriPesca()) }, con ? 'Cambio' : 'Pesca', el('small', {}, dove)),
       el('button', { className: 'tasto calce', type: 'button', disabled: !mioTurno, onclick: () => gioca('tengo') }, 'Tengo'),
     );
   }

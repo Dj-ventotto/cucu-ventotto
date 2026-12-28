@@ -28,7 +28,7 @@ export function indirizziLocali(porta) {
  * @param {{ tempi?: object, fileDati?: string|null, raffica?: number }} opzioni
  * `raffica`: quanti comandi di fila accetta da un telefono prima di frenarlo.
  */
-export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
+export function creaServer({ tempi, fileDati = null, raffica = 30, mazzo } = {}) {
   // Il salvataggio contiene carte e gettoni: non deve mai finire tra i file serviti.
   if (fileDati && resolve(fileDati).startsWith(PUBBLICA + sep)) {
     throw new Error('FILE_DATI non può stare dentro la cartella public.');
@@ -114,7 +114,7 @@ export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
   if (fileDati) {
     try {
       for (const d of JSON.parse(readFileSync(fileDati, 'utf8'))) {
-        stanze.set(d.codice, Stanza.daJSON(d, { invia, tempi }));
+        stanze.set(d.codice, Stanza.daJSON(d, { invia, tempi, mazzo }));
       }
       if (stanze.size) console.log(`Riprese ${stanze.size} stanze.`);
     } catch (e) {
@@ -198,7 +198,7 @@ export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
         if (vecchia) chiudi(vecchia);
       }
       if (stanze.size >= MAX_STANZE) throw new ErroreGioco('Troppe stanze aperte, riprova più tardi.');
-      const s = new Stanza({ codice: nuovoCodice(), invia, tempi });
+      const s = new Stanza({ codice: nuovoCodice(), invia, tempi, mazzo });
       const p = s.aggiungi(nome);
       stanze.set(s.codice, s);
       return entra(s, p);

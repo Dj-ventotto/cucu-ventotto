@@ -5,13 +5,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { creaServer } from '../src/server.js';
 import { Cliente } from '../scripts/cliente.mjs';
+import { mescola, nuovoMazzo } from '../src/gioco.js';
 
 const VELOCI = {
   scoperta: 30, assente: 60, richiesta: 150, attesaRichiesta: 250, passaCapo: 50, fattoreAnimazioni: 0,
 };
 
-async function accendi(t, { tempi = {}, fileDati = null } = {}) {
-  const s = creaServer({ tempi: { ...VELOCI, ...tempi }, fileDati });
+/** Senza Cavalli né Re: chi li ha passa da solo, e la mano potrebbe finire prima che il test giochi. */
+const senzaFigure = () => mescola(nuovoMazzo().filter((c) => c.valore < 9));
+
+async function accendi(t, { tempi = {}, fileDati = null, mazzo = senzaFigure } = {}) {
+  const s = creaServer({ tempi: { ...VELOCI, ...tempi }, fileDati, mazzo });
   await new Promise((ok) => { s.http.listen(0, '127.0.0.1', ok); });
   const url = `http://127.0.0.1:${s.http.address().port}`;
   const clienti = [];
@@ -337,7 +341,7 @@ test('riavvio del server: la partita riprende da dove era', async (t) => {
 });
 
 test('partita completa fino al vincitore con 3 giocatori', async (t) => {
-  const ctx = await accendi(t);
+  const ctx = await accendi(t, { mazzo: () => undefined }); // mazzo vero
   const { c } = await tavolo(ctx, ['Ciro', 'Nunzia', 'Totò']);
   for (const x of c) {
     x.quando = () => { if (x.tocca) x.gioca(x.io.carta.valore < 5 ? 'cambio' : 'tengo').catch(() => {}); };

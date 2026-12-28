@@ -70,7 +70,7 @@ Il gioco deve girare in **un solo processo**: le stanze stanno in memoria.
 ## Scelte dove le regole lasciavano spazio
 
 - **Cavallo e Re** sono scoperti per tutti appena si danno le carte, e anche se un Cavallo arriva pescando.
-- **Chi ha un Cavallo o un Re** può solo tenere: il server rifiuta il cambio.
+- **Chi ha un Cavallo o un Re** non sceglie niente: il turno passa da solo. Fa eccezione il mazziere col Cavallo, che può tenere o pescare.
 - **Pescare dal mazzo** (il mazziere, o chi salta oltre un mazziere col Cavallo): si smezza, e il taglio cade a caso nella metà centrale, oppure si conta da 1 a quante carte restano. In 20 giocatori ne restano 20.
 - **Re pescato saltando oltre il mazziere**: vale come per il mazziere, si resta con la propria carta.
 - **Il mazziere che pesca** vede la carta per qualche secondo prima che si scoprano tutte, ma non può ripensarci.

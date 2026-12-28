@@ -41,6 +41,7 @@ export function racconta(e, n) {
     case 'inizio': return `Si comincia con ${e.vite} ${e.vite === 1 ? 'vita' : 'vite'} a testa.`;
     case 'mano': return `Mano ${e.mano} · mazziere ${n(e.mazziere)}`;
     case 'tengo': return e.automatico ? `${n(e.chi)} non risponde: tiene.` : `${n(e.chi)} tiene.`;
+    case 'fermo': return `${n(e.chi)} ha il ${VALORI[e.carta.valore]}: passa.`;
     case 'scambio': return `${n(e.chi)} cambia con ${n(e.con)}.`;
     case 'cucu': return `Cucù! ${n(e.da)} mostra il ${nomeCarta(e.carta)}: ${n(e.chi)} resta con la sua.`;
     case 'salta': return `Salta cavallo! ${n(e.da)} mostra il ${nomeCarta(e.carta)}.`;

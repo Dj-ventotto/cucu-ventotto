@@ -20,7 +20,7 @@ export const TEMPI = {
 
 // Quanto durano sul telefono le animazioni: il tempo di turno parte dopo.
 const ANIMAZIONE = {
-  mano: 1300, scambio: 1000, cucu: 2100, salta: 1700, pesca: 4500, pescaRe: 3300, scoperta: 2600, vitaPassata: 1800,
+  mano: 1300, fermo: 900, scambio: 1000, cucu: 2100, salta: 1700, pesca: 4500, pescaRe: 3300, scoperta: 2600, vitaPassata: 1800,
 };
 
 const MAX_STORICO = 80;
@@ -36,9 +36,11 @@ export function pulisciTesto(v, max) {
 
 export class Stanza {
   /** `invia(idPersona, evento, dati)` consegna un messaggio a una persona collegata. */
-  constructor({ codice, invia, tempi = {} }) {
+  /** `mazzo()` serve ai test, per dare carte note. */
+  constructor({ codice, invia, tempi = {}, mazzo = () => undefined }) {
     this.codice = codice;
     this.invia = invia;
+    this.mazzo = mazzo;
     this.tempi = { ...TEMPI, ...tempi };
     this.persone = []; // { id, token, nome, connesso, spettatore, uscito }
     this.capo = null;
@@ -200,7 +202,7 @@ export class Stanza {
     this.idPartita = randomUUID();
     this.pronti.clear();
     this.storico = [];
-    this.diffondi([{ tipo: 'inizio', vite: this.impostazioni.vite }, ...G.nuovaMano(partita)]);
+    this.diffondi([{ tipo: 'inizio', vite: this.impostazioni.vite }, ...G.nuovaMano(partita, { mazzo: this.mazzo() })]);
   }
 
   tornaInSala(id) {
@@ -246,7 +248,7 @@ export class Stanza {
   manoSuccessiva() {
     if (this.partita?.fase !== 'scoperta') return;
     this.pronti.clear();
-    this.diffondi(G.nuovaMano(this.partita));
+    this.diffondi(G.nuovaMano(this.partita, { mazzo: this.mazzo() }));
   }
 
   /* ------------------------------------------------------------ morto */
@@ -379,8 +381,8 @@ export class Stanza {
     return { codice, persone, capo, impostazioni, partita, idPartita, storico, messaggi, contatore, turno, ultimaAttivita };
   }
 
-  static daJSON(dati, { invia, tempi }) {
-    const s = new Stanza({ codice: dati.codice, invia, tempi });
+  static daJSON(dati, { invia, tempi, mazzo }) {
+    const s = new Stanza({ codice: dati.codice, invia, tempi, mazzo });
     Object.assign(s, dati);
     for (const p of s.persone) p.connesso = false;
     // I tempi salvati sono vecchi: si riparte da adesso.

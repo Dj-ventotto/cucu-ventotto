@@ -26,6 +26,7 @@ const carta = (k) => `${NOMI[k.valore]} di ${k.seme}`;
 const RACCONTO = {
   mano: (e) => `\n— Mano ${e.mano}, mazziere ${nome(e.mazziere)}`,
   tengo: (e) => `${nome(e.chi)} tiene${e.automatico ? ' (automatico)' : ''}`,
+  fermo: (e) => `${nome(e.chi)} ha ${carta(e.carta)}: passa`,
   scambio: (e) => `${nome(e.chi)} cambia con ${nome(e.con)}`,
   cucu: (e) => `${nome(e.da)} mostra ${carta(e.carta)}: CUCÙ! ${nome(e.chi)} resta con la sua`,
   salta: (e) => `${nome(e.da)} mostra ${carta(e.carta)}: SALTA CAVALLO!`,
