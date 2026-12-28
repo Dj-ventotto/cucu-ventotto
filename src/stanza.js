@@ -20,7 +20,7 @@ export const TEMPI = {
 
 // Quanto durano sul telefono le animazioni: il tempo di turno parte dopo.
 const ANIMAZIONE = {
-  mano: 1300, scambio: 1000, cucu: 2100, salta: 1700, pesca: 3300, pescaRe: 2100, scoperta: 2600, vitaPassata: 1800,
+  mano: 1300, scambio: 1000, cucu: 2100, salta: 1700, pesca: 4500, pescaRe: 3300, scoperta: 2600, vitaPassata: 1800,
 };
 
 const MAX_STORICO = 80;
@@ -218,13 +218,13 @@ export class Stanza {
     return this.partita;
   }
 
-  mossa(id, tipo, turnoId) {
+  mossa(id, tipo, turnoId, pesca) {
     const g = this.controllaPartita();
     // Un tocco in ritardo, riferito a un turno già passato, non deve valere.
     if (turnoId !== this.turno.chiave) throw new ErroreGioco('Il turno è già passato.');
     if (this.scadenza !== null && Date.now() > this.scadenza) throw new ErroreGioco('Tempo scaduto.');
     if (tipo !== 'tengo' && tipo !== 'cambio') throw new ErroreGioco('Mossa non valida.');
-    this.diffondi(tipo === 'tengo' ? G.tengo(g, id) : G.cambio(g, id));
+    this.diffondi(tipo === 'tengo' ? G.tengo(g, id) : G.cambio(g, id, { pesca }));
   }
 
   pronto(id) {

@@ -163,7 +163,57 @@ test('saltando oltre il mazziere, se si pesca un Re si tiene la propria carta', 
   assert.equal(val(g, 'A'), 2);
 });
 
+/* ------------------------------------------- Cavallo e Re non si cambiano */
+
+test('chi ha un Cavallo o un Re può solo tenere, anche da mazziere', () => {
+  for (const valore of [CAVALLO, RE]) {
+    const g = tavolo(2, [valore, valore, 5]);
+    assert.throws(() => cambio(g, 'A'), /non si cambia/);
+    assert.equal(diTurno(g), 'A', 'il rifiuto non consuma il turno');
+    tengo(g, 'A');
+    assert.throws(() => cambio(g, 'B', { pesca: 'smezza' }), /non si cambia/);
+    assert.equal(g.mazzo.length, 1);
+    tengo(g, 'B');
+    assert.equal(g.fase, 'scoperta');
+  }
+});
+
 /* ------------------------------------------------------------- mazziere */
+
+test('il mazziere conta le carte e prende quella scelta', () => {
+  const g = tavolo(2, [5, 3, 1, 2, 7, 4]);
+  tengo(g, 'A');
+  const e = cambio(g, 'B', { pesca: 3 });
+  assert.deepEqual(e[0], { tipo: 'pesca', chi: 'B', modo: 'conta', numero: 3 });
+  assert.equal(val(g, 'B'), 7);
+  assert.deepEqual(g.mazzo.map((c) => c.valore), [1, 2, 4]);
+});
+
+test('in 20 il mazziere sceglie da 1 a 20, e una scelta sbagliata non cambia nulla', () => {
+  const g = tavolo(20, Array.from({ length: 40 }, (_, i) => (i === 39 ? 7 : 2)));
+  while (diTurno(g) !== 'T') tengo(g, diTurno(g));
+  assert.equal(vistaPer(g, 'T', 0).nelMazzo, 20);
+  for (const pesca of [0, 21, -1, 1.5, '3', null, {}, 'altro', NaN]) {
+    assert.throws(() => cambio(g, 'T', { pesca }), /da 1 a 20/);
+  }
+  assert.equal(diTurno(g), 'T');
+  assert.equal(g.mazzo.length, 20);
+  cambio(g, 'T', { pesca: 20 });
+  assert.equal(val(g, 'T'), 7, 'la ventesima è l’ultima del mazzo');
+});
+
+test('chi smezza trova una carta della metà centrale, senza dire quale', () => {
+  const trovate = new Set();
+  for (let k = 0; k < 20; k++) {
+    const g = tavolo(2, [5, 3, ...Array(20).fill(6)]);
+    g.mazzo.forEach((c, i) => { c.posto = i + 1; });
+    tengo(g, 'A');
+    const e = cambio(g, 'B', { pesca: 'smezza', caso: (n) => k % n });
+    assert.deepEqual(e[0], { tipo: 'pesca', chi: 'B', modo: 'smezza' });
+    trovate.add(giocatore(g, 'B').carta.posto);
+  }
+  assert.deepEqual([...trovate].sort((a, b) => a - b), [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+});
 
 test('il mazziere tiene: si scoprono le carte', () => {
   const g = tavolo(2, [5, 3]);
@@ -457,7 +507,11 @@ test('2000 partite casuali con morti che chiedono vite: sempre un vincitore', ()
         assert.equal(g.giocatori.reduce((s, p) => s + p.vite, 0), g.esito?.annullata ? prima : prima - persi);
       }
       scadiRichiesta(g, ora);
-      if (g.fase === 'turno') (caso(2) ? tengo : cambio)(g, diTurno(g));
+      if (g.fase === 'turno') {
+        const id = diTurno(g);
+        if (caso(2) || val(g, id) >= CAVALLO) tengo(g, id);
+        else cambio(g, id, { pesca: caso(2) ? 'smezza' : 1 + caso(g.mazzo.length), caso });
+      }
       assert.ok(g.giocatori.every((p) => p.vite >= 0));
       assert.ok(g.giocatori.reduce((s, p) => s + p.vite, 0) <= totale);
     }

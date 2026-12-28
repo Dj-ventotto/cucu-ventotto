@@ -207,6 +207,38 @@ export class Tavolo {
     v.remove();
   }
 
+  /** Il cartaro mette mano al mazzo: lo divide in due, oppure conta le carte una a una. */
+  async preparaMazzo({ modo, numero }) {
+    const m = this.radice.querySelector('.mazzo');
+    if (CALMO.matches || !m || m.hidden) return;
+    const { x, y } = this.dove('mazzo');
+    const w = m.offsetWidth;
+    const sopra = el('div', { className: 'volante' }, el('img', { src: '/carte/dorso.webp', alt: '' }));
+    sopra.style.width = `${w}px`;
+    sopra.style.left = `${x - w / 2}px`;
+    sopra.style.top = `${y - m.offsetHeight / 2}px`;
+    this.radice.append(sopra);
+    if (modo === 'smezza') {
+      const durata = 1000;
+      const verso = (k) => [{ transform: 'none' }, { transform: `translate(${k * w * 0.72}px, ${k * 6}px) rotate(${k * 7}deg)`, offset: 0.4 },
+        { transform: `translate(${k * w * 0.72}px, ${k * 6}px) rotate(${k * 7}deg)`, offset: 0.7 }, { transform: 'none' }];
+      m.animate(verso(1), { duration: durata, easing: 'ease-in-out' });
+      await finita(sopra.animate(verso(-1), { duration: durata, easing: 'ease-in-out' }), durata);
+    } else {
+      // Tante carte si contano più in fretta: in tutto mai più di un secondo.
+      const conto = el('b', { className: 'conto' }, '1');
+      sopra.append(conto);
+      const passo = Math.min(160, 850 / numero);
+      for (let k = 1; k <= numero && sopra.isConnected; k++) {
+        conto.textContent = String(k);
+        sopra.firstChild.animate([{ transform: 'none' }, { transform: `translate(${w * 0.35}px, -5px) rotate(6deg)` }], { duration: passo });
+        await pausa(passo);
+      }
+      await pausa(200);
+    }
+    sopra.remove();
+  }
+
   async scambia(a, b) {
     const carte = [a, b].map((id) => this.carte.get(id)?.el).filter(Boolean);
     carte.forEach((c) => { c.style.visibility = 'hidden'; });

@@ -26,7 +26,7 @@ for (const nome of NOMI.slice(0, Number(quanti))) {
     if (b.tocca && turno !== s.turnoId) {
       turno = s.turnoId;
       await pausa(1800, 3500);
-      if (b.tocca) b.gioca(b.io.carta.valore <= 5 ? 'cambio' : 'tengo').catch(() => {});
+      if (b.tocca) b.gioca(b.io.carta.valore <= 5 ? 'cambio' : 'tengo', Math.random() < 0.5 ? 'smezza' : 1 + Math.floor(Math.random() * b.stato.partita.nelMazzo)).catch(() => {});
     }
     const r = g.richiesta;
     if (r?.vivo === b.id && r.id !== richiesta) {

@@ -224,7 +224,7 @@ export function creaServer({ tempi, fileDati = null, raffica = 30 } = {}) {
     comando('rivincita', () => stanza.rivincita(io_.id));
     comando('tornaInSala', () => stanza.tornaInSala(io_.id));
     comando('espelli', ({ chi }) => stanza.espelli(io_.id, chi));
-    comando('mossa', ({ tipo, turnoId }) => stanza.mossa(io_.id, tipo, turnoId));
+    comando('mossa', ({ tipo, turnoId, pesca }) => stanza.mossa(io_.id, tipo, turnoId, pesca));
     comando('pronto', () => stanza.pronto(io_.id));
     comando('accusa', ({ vivo }) => stanza.accusa(io_.id, vivo));
     comando('risposta', ({ id, conferma }) => stanza.risposta(io_.id, id, conferma));

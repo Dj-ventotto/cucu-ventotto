@@ -34,7 +34,7 @@ export class Cliente {
   get id() { return this.stato?.io; }
   get io() { return this.stato?.partita?.giocatori.find((p) => p.id === this.id); }
   get tocca() { return this.stato?.partita?.diTurno === this.id; }
-  gioca(tipo) { return this.chiedi('mossa', { tipo, turnoId: this.stato.turnoId }); }
+  gioca(tipo, pesca) { return this.chiedi('mossa', { tipo, pesca, turnoId: this.stato.turnoId }); }
   chiudi() { this.socket.disconnect(); }
 
   /** Aspetta che una condizione sullo stato diventi vera. */

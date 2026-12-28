@@ -29,7 +29,7 @@ const RACCONTO = {
   scambio: (e) => `${nome(e.chi)} cambia con ${nome(e.con)}`,
   cucu: (e) => `${nome(e.da)} mostra ${carta(e.carta)}: CUCÙ! ${nome(e.chi)} resta con la sua`,
   salta: (e) => `${nome(e.da)} mostra ${carta(e.carta)}: SALTA CAVALLO!`,
-  pesca: (e) => `${nome(e.chi)} pesca dal mazzo`,
+  pesca: (e) => `${nome(e.chi)} ${e.modo === 'smezza' ? 'smezza il mazzo e pesca' : `prende la ${e.numero}ª carta del mazzo`}`,
   pescaRe: (e) => `${nome(e.chi)} pesca ${carta(e.carta)}: tiene la sua`,
   scoperta: (e) => `Si scopre: ${e.carte.map((k) => `${nome(k.id)} ${carta(k.carta)}`).join(', ')}\n  → ${
     e.annullata ? 'mano annullata, si rigioca' : `perde una vita: ${e.perdenti.map(nome).join(', ')}`}`,
@@ -52,7 +52,10 @@ function gioca(x) {
     if (g.fase === 'turno') {
       for (const p of g.giocatori) assert.ok(p.id === x.id || !p.carta || p.carta.valore >= 9, 'carta trapelata!');
     }
-    if (x.tocca) x.gioca(x.io.carta.valore <= 5 ? 'cambio' : 'tengo').catch(() => {});
+    if (x.tocca) {
+      const pesca = Math.random() < 0.5 ? 'smezza' : 1 + Math.floor(Math.random() * g.nelMazzo);
+      x.gioca(x.io.carta.valore <= 5 ? 'cambio' : 'tengo', pesca).catch(() => {});
+    }
     if (g.richiesta?.vivo === x.id && g.richiesta.id !== risposta) {
       risposta = g.richiesta.id;
       const caso = Math.random();

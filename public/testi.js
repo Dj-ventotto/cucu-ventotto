@@ -44,8 +44,8 @@ export function racconta(e, n) {
     case 'scambio': return `${n(e.chi)} cambia con ${n(e.con)}.`;
     case 'cucu': return `Cucù! ${n(e.da)} mostra il ${nomeCarta(e.carta)}: ${n(e.chi)} resta con la sua.`;
     case 'salta': return `Salta cavallo! ${n(e.da)} mostra il ${nomeCarta(e.carta)}.`;
-    case 'pesca': return `${n(e.chi)} pesca dal mazzo.`;
-    case 'pescaRe': return `${n(e.chi)} pesca il ${nomeCarta(e.carta)}: tiene la sua.`;
+    case 'pesca': return e.modo === 'smezza' ? `${n(e.chi)} smezza il mazzo e pesca.` : `${n(e.chi)} prende la ${e.numero}ª carta del mazzo.`;
+    case 'pescaRe': return `${n(e.chi)} trova il ${nomeCarta(e.carta)}: tiene la sua.`;
     case 'scoperta': {
       if (e.annullata) return 'Resterebbero tutti senza vite: la mano non vale, si rigioca.';
       const chi = `${elenco(e.perdenti.map(n))} ${e.perdenti.length > 1 ? 'perdono' : 'perde'} una vita (${VALORI[e.minimo]}).`;

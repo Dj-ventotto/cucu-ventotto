@@ -348,3 +348,29 @@ dialog::backdrop { background: #060e22b8; }
 .fitto .posto .mazziere { left: calc(50% - var(--tondo) / 2 - 8px); }
 
 #invito:not([hidden]) ~ .riga { margin-top: 14px; }
+
+
+/* Il cartaro pesca: il mazzo steso, con un cursore invisibile sopra */
+.steso { --dorso: 46px; position: relative; height: 96px; margin-top: 4px; }
+.steso img { position: absolute; bottom: 0; width: var(--dorso); border-radius: 4px; box-shadow: 1px 1px 3px #0008; transition: transform .12s; pointer-events: none; }
+.steso .contata { filter: brightness(.6); }
+.steso .presa { transform: translateY(-16px); box-shadow: 0 0 0 3px var(--limone), 0 6px 12px #0008; }
+.steso input[type=range] {
+  position: absolute; z-index: 99; inset: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0;
+  appearance: none; -webkit-appearance: none; background: none; cursor: pointer; touch-action: none;
+}
+.steso input::-webkit-slider-runnable-track { height: 100%; background: none; }
+.steso input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--dorso); height: 96px; background: none; }
+.steso input::-moz-range-track { height: 100%; background: none; }
+.steso input::-moz-range-thumb { width: var(--dorso); height: 96px; border: 0; background: none; }
+#pesca .passo { justify-content: center; }
+#pesca .oppure { margin: 4px 0 0; }
+#pesca .secondi { float: right; color: var(--limone); }
+.conto {
+  position: absolute; top: -14px; right: -14px; min-width: 30px; height: 30px; padding: 0 6px; border: 2px solid var(--ink); border-radius: 15px;
+  background: var(--limone); color: var(--ink); font: 400 17px/26px Caprasimo, serif; text-align: center;
+}
+@media (max-height: 700px) {
+  #pesca .foglio { gap: 9px; padding-block: 16px 10px; }
+  #pesca .tasto { min-height: 50px; }
+}

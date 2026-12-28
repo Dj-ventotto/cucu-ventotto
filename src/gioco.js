@@ -87,7 +87,7 @@ function viviDopo(g, id) {
 }
 
 /** Cavallo e Re stanno scoperti sul tavolo appena arrivano in mano a qualcuno. */
-const inVista = (carta) => ({ ...carta, mostrata: carta.valore >= CAVALLO });
+const inVista = (carta) => ({ ...carta, mostrata: bloccata(carta) });
 
 /**
  * Distribuisce una nuova mano. `mazzo` serve ai test: le carte si danno
@@ -128,9 +128,36 @@ export function tengo(g, id, { automatico = false } = {}) {
   return [{ tipo: 'tengo', chi: id, automatico }, ...avanza(g)];
 }
 
-export function cambio(g, id) {
+/** Cavallo e Re non si cambiano: né li si può prendere, né chi li ha può darli via. */
+export const bloccata = (carta) => carta.valore >= CAVALLO;
+
+/**
+ * Da che punto del mazzo si pesca, contando da 1 (la carta in cima).
+ * `scelta`: 'smezza' alza il mazzo più o meno a metà, un numero conta le carte.
+ */
+function puntoDiPesca(g, scelta, caso) {
+  const n = g.mazzo.length;
+  if (scelta === 'smezza') {
+    // Nessuno taglia mai preciso: un punto a caso nella metà centrale.
+    const da = Math.floor(n / 4);
+    return da + 1 + caso(Math.max(1, n - 2 * da));
+  }
+  if (!Number.isInteger(scelta) || scelta < 1 || scelta > n) {
+    throw new ErroreGioco(`Scegli una carta da 1 a ${n}.`);
+  }
+  return scelta;
+}
+
+/** `pesca` serve solo a chi non ha nessuno con cui scambiare: vedi puntoDiPesca. */
+export function cambio(g, id, { pesca = 1, caso = randomInt } = {}) {
   controllaTurno(g, id);
   const io = giocatore(g, id);
+  if (bloccata(io.carta)) {
+    throw new ErroreGioco(`${io.carta.valore === RE ? 'Il Re' : 'Il Cavallo'} non si cambia.`);
+  }
+  // Si pesca se dopo di me non c'è nessuno, o solo Cavalli. La scelta si controlla prima di toccare le carte.
+  const siPesca = g.ordine.slice(g.turno + 1).every((x) => giocatore(g, x).carta.valore === CAVALLO);
+  const punto = siPesca ? puntoDiPesca(g, pesca, caso) : null;
   const eventi = [];
 
   // Si prova con chi segue; ogni Cavallo fa saltare al giocatore dopo.
@@ -152,12 +179,13 @@ export function cambio(g, id) {
   }
 
   // Nessuno dopo di me (sono il mazziere, o ho saltato oltre): si pesca.
-  const pescata = g.mazzo.shift();
+  const [pescata] = g.mazzo.splice(punto - 1, 1);
+  const come = pesca === 'smezza' ? { modo: 'smezza' } : { modo: 'conta', numero: punto };
   if (pescata.valore === RE) {
-    eventi.push({ tipo: 'pescaRe', chi: id, carta: faccia(pescata) });
+    eventi.push({ tipo: 'pescaRe', chi: id, ...come, carta: faccia(pescata) });
   } else {
     io.carta = inVista(pescata);
-    eventi.push({ tipo: 'pesca', chi: id });
+    eventi.push({ tipo: 'pesca', chi: id, ...come });
   }
   return [...eventi, ...avanza(g)];
 }
@@ -318,6 +346,7 @@ export function vistaPer(g, id, ora) {
     diTurno: diTurno(g),
     // Chi non ha nessuno dopo di sé pesca invece di scambiare.
     ultimo: g.fase === 'turno' ? g.ordine.at(-1) : null,
+    nelMazzo: g.mazzo.length, // quante, mai quali
     esito: g.esito,
     vincitore: g.vincitore,
     giocatori: g.giocatori

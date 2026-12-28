@@ -2,7 +2,7 @@ import { io } from '/socket.io/socket.io.esm.min.js';
 import qrcode from '/vendor/qrcode.mjs';
 import { Tavolo, pausa } from '/tavolo.js';
 import { suona, sblocca, suoniAccesi, accendiSuoni } from '/suoni.js';
-import { el, icona, immagine, nomeCarta, racconta, FRASI_MORTO, FRASI_VIVI, REAZIONI } from '/testi.js';
+import { el, icona, immagine, nomeCarta, racconta, VALORI, FRASI_MORTO, FRASI_VIVI, REAZIONI } from '/testi.js';
 
 const $ = (id) => document.getElementById(id);
 const TIMER = [0, 15, 20, 30, 45, 60];
@@ -132,6 +132,7 @@ function interrompi() {
 
 socket.on('stato', (s) => {
   s.ricevuto = performance.now();
+  if ($('pesca').open && $('pesca').dataset.turno !== s.turnoId) $('pesca').close(); // il tempo è scaduto: la scelta non vale più
   if (s.storico) {
     // Ingresso o rientro: si parte da qui, senza rivedere le animazioni.
     storico = s.storico;
@@ -173,7 +174,7 @@ async function avanti() {
 async function anima(s, superata) {
   for (const e of s.eventi) {
     if (superata()) return;
-    $('ultima').textContent = racconta(e, nome);
+    if (e.tipo !== 'pescaRe') $('ultima').textContent = racconta(e, nome); // il Re si annuncia quando si vede
     switch (e.tipo) {
       case 'mano':
         chiudiPannelli();
@@ -200,6 +201,8 @@ async function anima(s, superata) {
         break;
       case 'pesca': {
         suona('carta');
+        await manoAlMazzo(e, s.io);
+        if (superata()) return;
         if (e.chi === s.io) $('plancia').querySelector('.mia')?.classList.remove('girata');
         await tavolo.vola('mazzo', e.chi);
         if (superata()) return;
@@ -213,6 +216,9 @@ async function anima(s, superata) {
         break;
       }
       case 'pescaRe':
+        await manoAlMazzo(e, s.io);
+        if (superata()) return;
+        $('ultima').textContent = racconta(e, nome);
         suona('cucu');
         await tavolo.grida('Un Re!', e.carta, 1700);
         break;
@@ -234,6 +240,14 @@ async function anima(s, superata) {
       default:
     }
   }
+}
+
+async function manoAlMazzo(e, io) {
+  const mio = e.chi === io;
+  $('annuncio').replaceChildren(e.modo === 'smezza'
+    ? (mio ? 'Smezzi…' : `${nome(e.chi)} smezza…`)
+    : (mio ? 'Conti…' : `${nome(e.chi)} conta…`));
+  await tavolo.preparaMazzo(e);
 }
 
 function mostraScoperta(id, faccia, bassa) { tavolo.mostraCarta(id, { faccia, bassa }); }
@@ -466,10 +480,12 @@ function disegnaPlancia(g, io) {
     comandi.append(el('p', { className: 'nome-carta' }, 'Sei tornato in vita!'), el('p', {}, 'Ricevi la carta dalla prossima mano.'));
   } else {
     const con = prossimo(g);
-    const dove = !con ? 'pesca dal mazzo' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
+    const ferma = io.carta.valore >= 9; // Cavallo e Re non si cambiano
+    const dove = ferma ? `il ${VALORI[io.carta.valore]} non si cambia`
+      : !con ? 'smezzi il mazzo o conti le carte' : giocatore(con).carta?.valore === 10 ? `${nome(con)} ha il Re!` : `con ${nome(con)}`;
     comandi.append(
       el('p', { className: 'nome-carta' }, nomeCarta(io.carta)),
-      el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno, onclick: () => gioca('cambio') }, 'Cambio', el('small', {}, dove)),
+      el('button', { className: 'tasto limone', type: 'button', disabled: !mioTurno || ferma, onclick: () => (con ? gioca('cambio') : apriPesca()) }, con || ferma ? 'Cambio' : 'Pesca', el('small', {}, dove)),
       el('button', { className: 'tasto calce', type: 'button', disabled: !mioTurno, onclick: () => gioca('tengo') }, 'Tengo'),
     );
   }
@@ -486,9 +502,48 @@ function disegnaPlancia(g, io) {
   } else plancia.replaceChildren(comandi);
 }
 
-async function gioca(tipo) {
+/** Il cartaro sceglie come pescare: smezza, oppure conta fino alla carta che vuole. */
+function apriPesca() {
+  const quante = S.partita.nelMazzo;
+  const mia = giocatore(S.io).carta;
+  $('pesca').dataset.turno = S.turnoId;
+  const dorsi = Array.from({ length: quante }, (_, k) => {
+    const c = el('img', { src: '/carte/dorso.webp', alt: '', draggable: false });
+    c.style.left = `calc((100% - var(--dorso)) * ${quante > 1 ? k / (quante - 1) : 0})`;
+    c.style.zIndex = quante - k; // la prima è quella in cima
+    return c;
+  });
+  const cursore = el('input', { type: 'range', min: 1, max: quante, 'aria-label': 'Quante carte conti' });
+  const numero = el('output');
+  const meno = el('button', { type: 'button', 'aria-label': 'Una carta in meno', onclick: () => segna(+cursore.value - 1) }, '−');
+  const piu = el('button', { type: 'button', 'aria-label': 'Una carta in più', onclick: () => segna(+cursore.value + 1) }, '+');
+  const prendi = el('button', { className: 'tasto limone', type: 'button', onclick: () => pesca(+cursore.value) });
+  function segna(n) {
+    cursore.value = n;
+    const v = +cursore.value;
+    dorsi.forEach((c, k) => { c.classList.toggle('contata', k < v - 1); c.classList.toggle('presa', k === v - 1); });
+    numero.textContent = v;
+    meno.disabled = v <= 1;
+    piu.disabled = v >= quante;
+    prendi.textContent = `Prendo la ${v}ª carta`;
+  }
+  cursore.addEventListener('input', () => segna(+cursore.value));
+  const pesca = (scelta) => { $('pesca').close(); gioca('cambio', scelta); };
+  apriPannello('pesca',
+    el('h2', {}, 'Come peschi?'),
+    el('p', {}, `La tua carta: ${nomeCarta(mia)}. Nel mazzo ce ne sono ${quante}.`, el('b', { className: 'secondi' })),
+    el('button', { className: 'tasto calce', type: 'button', onclick: () => pesca('smezza') }, 'Smezza il mazzo'),
+    el('div', { className: 'oppure' }, el('span', {}, 'oppure conta le carte')),
+    el('div', { className: 'steso' }, ...dorsi, cursore),
+    el('div', { className: 'passo' }, meno, numero, piu),
+    prendi,
+    el('button', { className: 'collegamento', type: 'button', 'data-chiudi': true }, 'Ci ripenso'));
+  segna(1);
+}
+
+async function gioca(tipo, pesca) {
   for (const b of $('plancia').querySelectorAll('button')) b.disabled = true;
-  const r = await chiedi('mossa', { tipo, turnoId: S.turnoId });
+  const r = await chiedi('mossa', { tipo, pesca, turnoId: S.turnoId });
   if (!r) { delete $('plancia').dataset.firma; disegna(); }
 }
 
@@ -732,7 +787,10 @@ setInterval(() => {
   const resta = Math.max(0, S.restano - (performance.now() - S.ricevuto)) / 1000;
   const pieno = timer || 15;
   tavolo.quota(S.partita.diTurno, Math.min(1, resta / pieno).toFixed(3));
-  if (s) s.textContent = `${Math.min(pieno, Math.ceil(resta))} s`;
+  const testo = `${Math.min(pieno, Math.ceil(resta))} s`;
+  if (s) s.textContent = testo;
+  const p = $('pesca').open && $('pesca').querySelector('.secondi');
+  if (p) p.textContent = testo;
 }, 200);
 
 let blocco = null;
